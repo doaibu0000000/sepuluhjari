@@ -339,13 +339,20 @@ impl eframe::App for SepuluhJariApp {
             (c.clone(), l.clone())
         };
 
-        if self.state.active_tab == AppTab::Lesson && self.state.latest_result.is_none() {
+        if self.state.active_tab == AppTab::Lesson
+            && self.state.latest_result.is_none()
+            && matches!(self.state.toolbar_popup, ToolbarPopup::None)
+            && !self.state.menu_open
+            && !self.state.has_modal_open()
+        {
             if self.state.session.tick(self.state.persisted.settings.char_delay_limit_ms) {
                 self.state.audio.play_slowdown(
                     self.state.persisted.settings.sound_enabled,
                     self.state.persisted.settings.sound_volume,
                 );
             }
+        } else {
+            self.state.session.last_tick = None;
         }
         self.process_keyboard_events(&ctx, &courses, &active_course, &active_lesson);
 

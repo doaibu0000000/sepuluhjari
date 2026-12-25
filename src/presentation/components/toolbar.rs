@@ -1,5 +1,5 @@
 use crate::data::i18n::tr;
-use crate::domain::course::{Course, Lesson};
+use crate::domain::course::{Course, CourseLevel, Lesson};
 use crate::domain::profile::{AccuracyUnit, AppSettings, SpeedUnit, TimeDisplayMode};
 use crate::domain::typing_engine::TypingSession;
 use crate::presentation::theme::{
@@ -7,8 +7,8 @@ use crate::presentation::theme::{
     draw_rapid_top_separator, rapid_popup_frame,
 };
 use egui::{
-    Align2, Color32, CornerRadius, FontId, Id, Order, Painter, Pos2, Rect, Sense, Shape, Stroke,
-    StrokeKind, Ui, Vec2, epaint::PathShape,
+    Align2, Color32, CornerRadius, FontId, Id, Mesh, Order, Painter, Pos2, Rect, Sense, Shape,
+    Stroke, StrokeKind, Ui, Vec2, epaint::Vertex,
 };
 use std::collections::HashSet;
 
@@ -35,10 +35,15 @@ pub enum ToolbarAction {
 }
 
 const POPUP_FONT_SIZE: f32 = 15.0;
-const POPUP_ROW_H_LEAF: f32 = 31.0; // Course & Lesson child rows (`0x14013b4c5`, 31px -> 28px draw + 3px bottom gap)
-const POPUP_ROW_H_SECTION: f32 = 29.0; // Lesson section parent rows (29px -> 26px draw + 3px bottom gap)
-const POPUP_BOTTOM_GAP: f32 = 3.0; // Exact `0x14013b756` (`rcDraw.bottom = rcItem.bottom - max(3, h/6)`)
-const POPUP_FRAME_PAD_X: f32 = 6.0; // `inner_margin` (2+2) + 1px outer border stroke on left & right (1+1) = 6px total
+const POPUP_ROW_H_LEAF: f32 = 31.0; // Exact `0x14013b4c5` (28px draw + 3px bottom gap)
+const POPUP_ROW_H_SECTION: f32 = 29.0; // Exact Lesson section rows (26px draw + 3px bottom gap)
+const POPUP_BOTTOM_GAP: f32 = 3.0; // Exact `0x14013b756`
+const POPUP_FRAME_PAD_X: f32 = 6.0; // `inner_margin` (2+2) + 1px outer border stroke (1+1)
+
+const ICON_GRAY_ACTIVE: Color32 = Color32::from_rgb(0x88, 0x88, 0x88); // Exact `Image_45x45.png` fill
+const ICON_GRAY_DISABLED: Color32 = Color32::from_rgb(0xB4, 0xB4, 0xB4); // Exact `Image_45x45.png` disabled fill
+const TIMER_RED: Color32 = Color32::from_rgb(0xFA, 0x23, 0x23); // Exact sampled RGB from RapidTyping toolbar
+const HOVER_FILL: Color32 = Color32::from_rgb(0xE5, 0xE5, 0xE5);
 
 #[allow(clippy::too_many_arguments)]
 pub fn show_toolbar(
@@ -54,7 +59,7 @@ pub fn show_toolbar(
     let mut action = ToolbarAction::None;
     let lang = settings.language;
 
-    // Exact RapidTyping 5.5 toolbar height = 46px (bottom 1px `#A0A0A0` shared with popup top border)
+    // Exact RapidTyping 5.5 toolbar height = 46px (`#F0F0F0` fill + 1px `#A0A0A0` bottom border)
     let full_rect = ui.available_rect_before_wrap();
     let bar_rect = Rect::from_min_size(full_rect.min, Vec2::new(full_rect.width(), 46.0));
     ui.allocate_rect(bar_rect, Sense::hover());
@@ -70,60 +75,65 @@ pub fn show_toolbar(
     );
 
     let mut x = bar_rect.left();
-    let cy = bar_rect.center().y;
+    let cy = bar_rect.top() + 22.0; // Exact vertical optical center matching `media_1798165496508_0623ef9c.png`
     let mut keep_rects: Vec<Rect> = Vec::new();
     let tb_font = FontId::proportional(POPUP_FONT_SIZE);
+    let any_popup_open = !matches!(popup, ToolbarPopup::None);
 
-    // 1. Course Dropdown (starts flush at left edge; exact 209px width for `EN 1. Introduction`)
+    // 1. Course Dropdown (`x=0..209` for `EN 1. Introduction`, exact 3-ring Notebook icon + 2-line label!)
     let course_tw = painter
         .layout_no_wrap(active_course.name.clone(), tb_font.clone(), TEXT_PRIMARY)
         .size()
         .x;
-    let course_w = (47.0 + course_tw + 38.0).max(209.0).round();
+    let course_w = (53.0 + course_tw + 36.0).max(209.0).round();
     let course_rect = Rect::from_min_size(Pos2::new(x, bar_rect.top()), Vec2::new(course_w, 45.0));
     keep_rects.push(course_rect);
     let course_open = matches!(popup, ToolbarPopup::Course);
-    let course_resp = ui.interact(course_rect, Id::unique("tb_course_btn"), Sense::click());
-    if !course_open && course_resp.hovered() {
-        painter.rect_filled(course_rect, CornerRadius::ZERO, Color32::from_rgb(0xE4, 0xE6, 0xEA));
+    let course_resp = ui
+        .interact(course_rect, Id::unique("tb_course_btn"), Sense::click())
+        .on_hover_text(tr(lang, "Select course", "Pilih kursus"));
+    if !any_popup_open && course_resp.hovered() {
+        painter.rect_filled(course_rect, CornerRadius::ZERO, HOVER_FILL);
     }
-    draw_notebook_icon(&painter, Pos2::new(course_rect.left() + 22.0, cy));
+    draw_notebook_icon(&painter, Pos2::new(course_rect.left() + 7.0, cy - 15.0));
     painter.text(
-        Pos2::new(course_rect.left() + 47.0, cy),
+        Pos2::new(course_rect.left() + 53.0, cy),
         Align2::LEFT_CENTER,
         &active_course.name,
         tb_font.clone(),
         TEXT_PRIMARY,
     );
-    draw_down_arrow(&painter, Pos2::new(course_rect.right() - 22.0, cy), TEXT_PRIMARY);
+    draw_down_arrow(&painter, Pos2::new(course_rect.left() + 53.0 + course_tw + 14.0, cy + 0.5), TEXT_PRIMARY);
     if course_resp.clicked() {
         *popup = if course_open { ToolbarPopup::None } else { ToolbarPopup::Course };
     }
-    x = course_rect.right() + 2.0;
+    x = course_rect.right();
 
-    // 2. Lesson Dropdown (opens with `hovered_section: None` — exact RapidTyping 5.5 behavior!)
+    // 2. Lesson Dropdown (`doc` 22x28 solid folded corner + 18px gap + label + 10px + `▾`!)
     let lesson_label = active_lesson.display_label();
     let lesson_tw = painter
         .layout_no_wrap(lesson_label.clone(), tb_font.clone(), TEXT_PRIMARY)
         .size()
         .x;
-    let lesson_w = (46.0 + lesson_tw + 36.0).max(216.0).round();
+    let lesson_w = (50.0 + lesson_tw + 36.0).max(210.0).round();
     let lesson_rect = Rect::from_min_size(Pos2::new(x, bar_rect.top()), Vec2::new(lesson_w, 45.0));
     keep_rects.push(lesson_rect);
     let lesson_open = matches!(popup, ToolbarPopup::Lesson { .. });
-    let lesson_resp = ui.interact(lesson_rect, Id::unique("tb_lesson_btn"), Sense::click());
-    if !lesson_open && lesson_resp.hovered() {
-        painter.rect_filled(lesson_rect, CornerRadius::ZERO, Color32::from_rgb(0xE4, 0xE6, 0xEA));
+    let lesson_resp = ui
+        .interact(lesson_rect, Id::unique("tb_lesson_btn"), Sense::click())
+        .on_hover_text(tr(lang, "Select lesson", "Pilih pelajaran"));
+    if !any_popup_open && lesson_resp.hovered() {
+        painter.rect_filled(lesson_rect, CornerRadius::ZERO, HOVER_FILL);
     }
-    draw_doc_icon(&painter, Pos2::new(lesson_rect.left() + 22.0, cy));
+    draw_doc_icon(&painter, Pos2::new(lesson_rect.left() + 10.0, cy - 14.0));
     painter.text(
-        Pos2::new(lesson_rect.left() + 46.0, cy),
+        Pos2::new(lesson_rect.left() + 50.0, cy),
         Align2::LEFT_CENTER,
         &lesson_label,
         tb_font.clone(),
         TEXT_PRIMARY,
     );
-    draw_down_arrow(&painter, Pos2::new(lesson_rect.right() - 20.0, cy), TEXT_PRIMARY);
+    draw_down_arrow(&painter, Pos2::new(lesson_rect.left() + 50.0 + lesson_tw + 14.0, cy + 0.5), TEXT_PRIMARY);
     if lesson_resp.clicked() {
         *popup = if lesson_open {
             ToolbarPopup::None
@@ -131,51 +141,58 @@ pub fn show_toolbar(
             ToolbarPopup::Lesson { hovered_section: None }
         };
     }
-    x = lesson_rect.right() + 4.0;
+    x = lesson_rect.right();
 
-    // Vertical separator bar
+    // Vertical divider bar (`1px #A0A0A0`, height `32px`, `y = top+7 .. bottom-7`)
+    let div_x = x + 4.0;
     painter.line_segment(
-        [Pos2::new(x, bar_rect.top() + 6.0), Pos2::new(x, bar_rect.bottom() - 7.0)],
+        [Pos2::new(div_x, bar_rect.top() + 7.0), Pos2::new(div_x, bar_rect.bottom() - 7.0)],
         Stroke::new(1.0, TOOLBAR_BORDER),
     );
-    x += 10.0;
+    x = div_x + 12.0;
 
-    // 3. Play / Pause button
-    let play_rect = Rect::from_min_size(Pos2::new(x, bar_rect.top() + 5.0), Vec2::new(32.0, 35.0));
+    // 3. Play / Pause button (`1204 Start the lesson` / `1205 Pause the lesson`)
+    let show_pause_bars = session.started && !session.paused;
+    let play_rect = Rect::from_min_size(Pos2::new(x, bar_rect.top() + 3.0), Vec2::new(34.0, 39.0));
+    let play_tip = if show_pause_bars {
+        tr(lang, "Pause the lesson (F5)", "Jeda pelajaran (F5)")
+    } else {
+        tr(lang, "Start the lesson (F5)", "Mulai pelajaran (F5)")
+    };
     let play_resp = ui
         .interact(play_rect, Id::unique("tb_play_pause"), Sense::click())
-        .on_hover_text(tr(lang, "Start / Pause (F5)", "Mulai / Jeda (F5)"));
-    if play_resp.hovered() {
-        painter.rect_filled(play_rect, CornerRadius::same(3), Color32::from_rgb(0xE4, 0xE6, 0xEA));
+        .on_hover_text(play_tip);
+    if !any_popup_open && play_resp.hovered() {
+        painter.rect_filled(play_rect, CornerRadius::ZERO, HOVER_FILL);
     }
-    let show_pause_bars = session.started && !session.paused;
-    let icon_col = Color32::from_rgb(0x7E, 0x7E, 0x7E);
+    let pc = Pos2::new(play_rect.center().x, cy + 1.5);
     if show_pause_bars {
-        let c = play_rect.center();
+        // Exact `Image_45x45.png` Pause (`12.5 x 19` px: two `4.5px` bars with `3.5px` gap!)
         painter.rect_filled(
-            Rect::from_min_size(Pos2::new(c.x - 5.5, c.y - 7.5), Vec2::new(3.8, 15.0)),
+            Rect::from_min_size(Pos2::new(pc.x - 6.25, pc.y - 9.5), Vec2::new(4.5, 19.0)),
             CornerRadius::ZERO,
-            icon_col,
+            ICON_GRAY_ACTIVE,
         );
         painter.rect_filled(
-            Rect::from_min_size(Pos2::new(c.x + 1.7, c.y - 7.5), Vec2::new(3.8, 15.0)),
+            Rect::from_min_size(Pos2::new(pc.x + 1.75, pc.y - 9.5), Vec2::new(4.5, 19.0)),
             CornerRadius::ZERO,
-            icon_col,
+            ICON_GRAY_ACTIVE,
         );
     } else {
-        let c = play_rect.center();
+        // Exact `Image_45x45.png` Play (`13 x 19` px triangle!)
         painter.add(Shape::convex_polygon(
             vec![
-                Pos2::new(c.x - 5.0, c.y - 8.5),
-                Pos2::new(c.x + 8.5, c.y),
-                Pos2::new(c.x - 5.0, c.y + 8.5),
+                Pos2::new(pc.x - 5.5, pc.y - 9.5),
+                Pos2::new(pc.x + 7.5, pc.y),
+                Pos2::new(pc.x - 5.5, pc.y + 9.5),
             ],
-            icon_col,
+            ICON_GRAY_ACTIVE,
             Stroke::NONE,
         ));
     }
     if play_resp.clicked() {
         action = ToolbarAction::TogglePause;
+        *popup = ToolbarPopup::None;
     }
     x = play_rect.right() + 6.0;
 
@@ -190,27 +207,29 @@ pub fn show_toolbar(
         };
         let speed_col = if !session.started || session.paused {
             TEXT_PRIMARY
-        } else if session.live_wpm() < active_course.goal_wpm as f32 && session.elapsed_sec > 3.0 {
-            Color32::from_rgb(0xDC, 0x24, 0x24)
+        } else if session.live_wpm() < active_course.goal_wpm as f32 && session.elapsed_sec > 2.0 {
+            TIMER_RED
         } else {
-            Color32::from_rgb(0x28, 0xA8, 0x22)
+            RAPID_GREEN
         };
         let tw = painter.layout_no_wrap(speed_val.clone(), tb_font.clone(), speed_col).size().x;
-        speed_rect = Rect::from_min_size(Pos2::new(x, bar_rect.top() + 4.0), Vec2::new(tw + 26.0, 36.0));
+        speed_rect = Rect::from_min_size(Pos2::new(x, bar_rect.top() + 3.0), Vec2::new(tw + 30.0, 39.0));
         keep_rects.push(speed_rect);
-        let resp = ui.interact(speed_rect, Id::unique("tb_speed"), Sense::click());
-        if resp.hovered() && !matches!(popup, ToolbarPopup::Speed) {
-            painter.rect_filled(speed_rect, CornerRadius::same(2), Color32::from_rgb(0xE4, 0xE6, 0xEA));
+        let resp = ui
+            .interact(speed_rect, Id::unique("tb_speed"), Sense::click())
+            .on_hover_text(tr(lang, "Current speed", "Kecepatan saat ini"));
+        if !any_popup_open && resp.hovered() {
+            painter.rect_filled(speed_rect, CornerRadius::ZERO, HOVER_FILL);
         }
         painter.text(Pos2::new(speed_rect.left() + 6.0, cy), Align2::LEFT_CENTER, speed_val, tb_font.clone(), speed_col);
-        draw_down_arrow(&painter, Pos2::new(speed_rect.right() - 10.0, cy), TEXT_PRIMARY);
+        draw_down_arrow(&painter, Pos2::new(speed_rect.right() - 10.0, cy + 0.5), TEXT_PRIMARY);
         if resp.clicked() {
             *popup = if matches!(popup, ToolbarPopup::Speed) { ToolbarPopup::None } else { ToolbarPopup::Speed };
         }
         x = speed_rect.right() + 4.0;
     }
 
-    // 5. Accuracy Dropdown
+    // 5. Accuracy Dropdown (Beginner..Testing)
     let mut acc_rect = Rect::NOTHING;
     if active_course.show_accuracy_in_toolbar {
         let acc_val = match settings.accuracy_unit {
@@ -221,78 +240,102 @@ pub fn show_toolbar(
         let acc_col = if !session.started || session.paused {
             TEXT_PRIMARY
         } else if session.live_accuracy_pct() < (100.0 - active_course.max_error_pct) {
-            Color32::from_rgb(0xDC, 0x24, 0x24)
+            TIMER_RED
         } else {
-            Color32::from_rgb(0x28, 0xA8, 0x22)
+            RAPID_GREEN
         };
         let tw = painter.layout_no_wrap(acc_val.clone(), tb_font.clone(), acc_col).size().x;
-        acc_rect = Rect::from_min_size(Pos2::new(x, bar_rect.top() + 4.0), Vec2::new(tw + 26.0, 36.0));
+        acc_rect = Rect::from_min_size(Pos2::new(x, bar_rect.top() + 3.0), Vec2::new(tw + 30.0, 39.0));
         keep_rects.push(acc_rect);
-        let resp = ui.interact(acc_rect, Id::unique("tb_acc"), Sense::click());
-        if resp.hovered() && !matches!(popup, ToolbarPopup::Accuracy) {
-            painter.rect_filled(acc_rect, CornerRadius::same(2), Color32::from_rgb(0xE4, 0xE6, 0xEA));
+        let resp = ui
+            .interact(acc_rect, Id::unique("tb_acc"), Sense::click())
+            .on_hover_text(tr(lang, "Current accuracy", "Akurasi saat ini"));
+        if !any_popup_open && resp.hovered() {
+            painter.rect_filled(acc_rect, CornerRadius::ZERO, HOVER_FILL);
         }
         painter.text(Pos2::new(acc_rect.left() + 6.0, cy), Align2::LEFT_CENTER, acc_val, tb_font.clone(), acc_col);
-        draw_down_arrow(&painter, Pos2::new(acc_rect.right() - 10.0, cy), TEXT_PRIMARY);
+        draw_down_arrow(&painter, Pos2::new(acc_rect.right() - 10.0, cy + 0.5), TEXT_PRIMARY);
         if resp.clicked() {
             *popup = if matches!(popup, ToolbarPopup::Accuracy) { ToolbarPopup::None } else { ToolbarPopup::Accuracy };
         }
         x = acc_rect.right() + 4.0;
     }
 
-    // 6. Timer Dropdown
-    let disp_secs = match settings.time_mode {
-        TimeDisplayMode::Remaining => (active_course.duration_limit_sec as f32 - session.elapsed_sec).max(0.0),
-        TimeDisplayMode::Elapsed => session.elapsed_sec,
-    };
-    let mins = (disp_secs as u32) / 60;
-    let secs = (disp_secs as u32) % 60;
-    let time_str = if active_course.duration_limit_sec >= 60 {
-        format!("{}:{:02}", mins, secs)
+    // 6. Timer Dropdown (`0x140026bb0..0x140026d15` exact Remaining / Elapsed formula & `0x140161600` negative formatting!)
+    let target_total_sec: i32 = if active_course.level == CourseLevel::Testing {
+        active_course.duration_limit_sec as i32
     } else {
-        format!("{:02}:{:02}", mins, secs)
+        let lesson_chars = active_lesson.text.chars().count().max(1) as f32;
+        let goal_cpm = (active_course.goal_wpm as f32 * 5.0).max(1.0);
+        ((lesson_chars * 60.0) / goal_cpm) as i32
     };
-    let time_col = if session.paused || !session.started {
+    let elapsed_i = session.elapsed_sec.floor() as i32;
+    let signed_sec: i32 = match settings.time_mode {
+        TimeDisplayMode::Remaining => target_total_sec - elapsed_i,
+        TimeDisplayMode::Elapsed => elapsed_i,
+    };
+    let time_str = format_rapid_time(signed_sec);
+
+    // Exact RapidTyping timer color rules (`0x140026890..0x14002692b`):
+    // - Idle or Paused -> `#000000`
+    // - Running + (error | awaiting backspace | overtime < 0 | pace slower than course goal) -> `#FA2323`
+    // - Running + clean on-pace -> `#26B200`
+    let pace_behind = session.elapsed_sec > 1.5
+        && session.live_net_wpm() < active_course.goal_wpm as f32;
+    let time_col = if !session.started || session.paused {
         TEXT_PRIMARY
     } else if session.active_has_error
         || session.awaiting_backspace
-        || (settings.time_mode == TimeDisplayMode::Remaining && disp_secs <= 0.1)
+        || (settings.time_mode == TimeDisplayMode::Remaining && signed_sec < 0)
+        || pace_behind
     {
-        Color32::from_rgb(0xDC, 0x24, 0x24)
+        TIMER_RED
     } else {
-        Color32::from_rgb(0x28, 0xA8, 0x22)
+        RAPID_GREEN
     };
     let tw = painter.layout_no_wrap(time_str.clone(), tb_font.clone(), time_col).size().x;
-    let time_rect = Rect::from_min_size(Pos2::new(x, bar_rect.top() + 4.0), Vec2::new(tw + 26.0, 36.0));
+    let time_rect = Rect::from_min_size(Pos2::new(x, bar_rect.top() + 3.0), Vec2::new(tw + 32.0, 39.0));
     keep_rects.push(time_rect);
-    let time_resp = ui.interact(time_rect, Id::unique("tb_time"), Sense::click());
-    if time_resp.hovered() && !matches!(popup, ToolbarPopup::Time) {
-        painter.rect_filled(time_rect, CornerRadius::same(2), Color32::from_rgb(0xE4, 0xE6, 0xEA));
+    let time_resp = ui
+        .interact(time_rect, Id::unique("tb_time"), Sense::click())
+        .on_hover_text(tr(lang, "Current lesson time", "Waktu pelajaran saat ini"));
+    if !any_popup_open && time_resp.hovered() {
+        painter.rect_filled(time_rect, CornerRadius::ZERO, HOVER_FILL);
     }
-    painter.text(Pos2::new(time_rect.left() + 6.0, cy), Align2::LEFT_CENTER, time_str, tb_font.clone(), time_col);
-    draw_down_arrow(&painter, Pos2::new(time_rect.right() - 10.0, cy), TEXT_PRIMARY);
+    painter.text(Pos2::new(time_rect.left() + 8.0, cy), Align2::LEFT_CENTER, time_str, tb_font.clone(), time_col);
+    draw_down_arrow(&painter, Pos2::new(time_rect.right() - 10.0, cy + 0.5), TEXT_PRIMARY);
     if time_resp.clicked() {
         *popup = if matches!(popup, ToolbarPopup::Time) { ToolbarPopup::None } else { ToolbarPopup::Time };
     }
-    x = time_rect.right() + 6.0;
+    x = time_rect.right() + 10.0;
 
-    // 7. Restart curved arrow
-    let restart_rect = Rect::from_min_size(Pos2::new(x, bar_rect.top() + 5.0), Vec2::new(34.0, 35.0));
+    // 7. Restart curved arrow (`1209 Restart the lesson`, exact `Image_45x45.png` `25x13` filled mesh + disabled state!)
+    let restart_enabled = session.started || session.cursor > 0 || session.elapsed_sec > 0.0;
+    let restart_rect = Rect::from_min_size(Pos2::new(x, bar_rect.top() + 3.0), Vec2::new(40.0, 39.0));
     let restart_resp = ui
-        .interact(restart_rect, Id::unique("tb_restart"), Sense::click())
+        .interact(
+            restart_rect,
+            Id::unique("tb_restart"),
+            if restart_enabled { Sense::click() } else { Sense::hover() },
+        )
         .on_hover_text(tr(lang, "Restart the lesson (F8 / Ctrl+R)", "Ulangi pelajaran (F8 / Ctrl+R)"));
-    if restart_resp.hovered() {
-        painter.rect_filled(restart_rect, CornerRadius::same(3), Color32::from_rgb(0xE4, 0xE6, 0xEA));
+    if restart_enabled && !any_popup_open && restart_resp.hovered() {
+        painter.rect_filled(restart_rect, CornerRadius::ZERO, HOVER_FILL);
     }
-    draw_restart_arrow(&painter, restart_rect.center(), Color32::from_rgb(0x7E, 0x7E, 0x7E));
-    if restart_resp.clicked() {
+    let arrow_col = if restart_enabled { ICON_GRAY_ACTIVE } else { ICON_GRAY_DISABLED };
+    draw_restart_arrow(
+        &painter,
+        Pos2::new(restart_rect.center().x - 12.5, cy - 5.5),
+        arrow_col,
+    );
+    if restart_enabled && restart_resp.clicked() {
         action = ToolbarAction::Restart;
         *popup = ToolbarPopup::None;
     }
 
     // ===== EXACT RAPIDTYPING 5.5 OWNER-DRAWN POPUPS (`0x14013b200..0x14013bbb0`) =====
     let mut popup_rects: Vec<Rect> = Vec::new();
-    let popup_y = bar_rect.bottom() - 1.0; // Share 1px `#A0A0A0` line with toolbar bottom border!
+    let popup_y = bar_rect.bottom() - 1.0;
 
     match popup.clone() {
         ToolbarPopup::Course => {
@@ -302,7 +345,6 @@ pub fn show_toolbar(
                 .map(|c| measure_popup_text(&painter, &c.name))
                 .chain(std::iter::once(measure_popup_text(&painter, add_lbl)))
                 .fold(0.0_f32, f32::max);
-            // Exact RapidTyping `OnMeasureItem` (`0x14013b4ea..0x14013b513`): matches Course button width (`209px`)
             let outer_w = course_rect.width().max((35.0 + max_text_w + 26.0).ceil()).max(209.0);
             let content_w = outer_w - POPUP_FRAME_PAD_X;
 
@@ -366,7 +408,6 @@ pub fn show_toolbar(
                     .rect;
                 popup_rects.push(r);
             } else {
-                // Exact RapidTyping 5.5 Parent Section Popup (`246 x 122` px for 4 sections!)
                 let max_sec_w = sections
                     .iter()
                     .map(|s| measure_popup_text(&painter, s))
@@ -403,8 +444,6 @@ pub fn show_toolbar(
                     .rect;
                 popup_rects.push(r1);
 
-                // Exact RapidTyping 5.5 Child Lesson Submenu (`134 x 285` px for 9 lessons!)
-                // Only opens once a section is hovered or clicked (matching Image 2 & Image 3!).
                 if let Some(ref open_sec) = next_hovered {
                     let sub_lessons: Vec<&Lesson> = active_course
                         .lessons
@@ -537,6 +576,26 @@ pub fn show_toolbar(
     action
 }
 
+/// Exact RapidTyping 5.5 `FormatTime` (`0x140161600`):
+/// supports negative overtime (`-00:05`), `00:ss` under 1 min, `m:ss` at >= 1 min.
+fn format_rapid_time(signed_sec: i32) -> String {
+    let neg = signed_sec < 0;
+    let abs_s = signed_sec.unsigned_abs();
+    let mins = abs_s / 60;
+    let secs = abs_s % 60;
+    if neg {
+        if mins > 0 {
+            format!("-{mins}:{secs:02}")
+        } else {
+            format!("-00:{secs:02}")
+        }
+    } else if mins > 0 {
+        format!("{mins}:{secs:02}")
+    } else {
+        format!("00:{secs:02}")
+    }
+}
+
 fn measure_popup_text(painter: &Painter, text: &str) -> f32 {
     painter
         .layout_no_wrap(text.to_string(), FontId::proportional(POPUP_FONT_SIZE), TEXT_PRIMARY)
@@ -544,11 +603,6 @@ fn measure_popup_text(painter: &Painter, text: &str) -> f32 {
         .x
 }
 
-/// Exact RapidTyping 5.5 leaf menu item (`OnDrawItem` at `0x14013b6c0..0x14013bb90`):
-/// - `rcItem` height = `31px`, `rcDraw` height = `28px` (3px gap at bottom)
-/// - Bullet radius `3.3px` at `rcDraw.left + 14.0` (`17px` from popup border)
-/// - Text `Segoe UI 15px` at `rcDraw.left + 32.0` (`35px` from popup border)
-/// - Optional 6-vertex green checkmark (`0x140140360`) on right (`size = rcDraw.height - 4.0`)
 fn menu_item_bullet(
     ui: &mut Ui,
     label: &str,
@@ -580,17 +634,15 @@ fn menu_item_bullet(
         fg,
     );
     if checkmark {
-        let chk_size = draw_rect.height() - 4.0; // exact `0x14013b9cb` (`rcDraw.h - 4.0 = 24.0`)
+        let chk_size = draw_rect.height() - 4.0;
         let chk_x = draw_rect.right() - draw_rect.height() + 3.0;
-        let chk_y = draw_rect.top() + 5.0; // vertically centered [0..25]*s inside 28px draw_rect
+        let chk_y = draw_rect.top() + 5.0;
         let chk_col = if hovered { Color32::from_rgb(0xB8, 0xFF, 0xA8) } else { RAPID_GREEN };
         draw_rapid_checkmark(ui.painter(), Pos2::new(chk_x, chk_y), chk_size, chk_col);
     }
     resp
 }
 
-/// Exact RapidTyping 5.5 cascading section item (`29px` row -> `26px` blue hover bar + `3px` gap,
-/// bullet at `16px` from border, text at `33px` from border, crisp right triangle `▸`).
 fn menu_item_cascading(
     ui: &mut Ui,
     label: &str,
@@ -630,65 +682,121 @@ fn menu_item_cascading(
     resp
 }
 
-fn draw_notebook_icon(p: &Painter, c: Pos2) {
-    let col = Color32::from_rgb(0x82, 0x82, 0x82);
-    let body = Rect::from_center_size(Pos2::new(c.x + 1.0, c.y), Vec2::new(20.0, 24.0));
-    p.rect_filled(body, CornerRadius::same(2), col);
+/// Exact RapidTyping 5.5 `Image_45x45.png` (col=0, row=1) Notebook Icon (`29 x 30` px):
+/// rounded `#888888` cover, 3 oval spiral rings with `#F0F0F0` halo cutout on spine,
+/// and white label card on top-right containing 2 horizontal `#888888` lines.
+fn draw_notebook_icon(p: &Painter, tl: Pos2) {
+    let body = Rect::from_min_size(Pos2::new(tl.x + 3.0, tl.y), Vec2::new(26.0, 30.0));
+    p.rect_filled(body, CornerRadius::same(2), ICON_GRAY_ACTIVE);
+
+    // White label card with 2 gray text lines
+    let card = Rect::from_min_size(Pos2::new(body.left() + 8.0, body.top() + 5.0), Vec2::new(13.0, 10.5));
+    p.rect_filled(card, CornerRadius::same(1), Color32::WHITE);
     p.rect_filled(
-        Rect::from_min_size(Pos2::new(body.left() + 6.0, body.top() + 4.0), Vec2::new(9.5, 6.5)),
-        CornerRadius::same(1),
-        Color32::WHITE,
+        Rect::from_min_size(Pos2::new(card.left() + 2.5, card.top() + 2.2), Vec2::new(8.0, 2.2)),
+        CornerRadius::ZERO,
+        ICON_GRAY_ACTIVE,
     );
-    p.line_segment(
-        [
-            Pos2::new(body.left() + 8.0, body.top() + 7.2),
-            Pos2::new(body.left() + 13.5, body.top() + 7.2),
-        ],
-        Stroke::new(1.4, col),
+    p.rect_filled(
+        Rect::from_min_size(Pos2::new(card.left() + 2.5, card.top() + 6.2), Vec2::new(8.0, 2.2)),
+        CornerRadius::ZERO,
+        ICON_GRAY_ACTIVE,
     );
-    for dy in [-7.5, -2.5, 2.5, 7.5] {
-        p.circle_filled(Pos2::new(body.left() - 0.8, c.y + dy), 1.9, Color32::from_rgb(0x66, 0x66, 0x66));
+
+    // 3 spiral binder rings (white/toolbar halo cutout + gray oval center pill!)
+    for &ry in &[tl.y + 5.0, tl.y + 15.0, tl.y + 25.0] {
+        let halo = Rect::from_center_size(Pos2::new(tl.x + 3.5, ry), Vec2::new(9.5, 6.4));
+        p.rect_filled(halo, CornerRadius::same(3), TOOLBAR_BG);
+        let ring = Rect::from_center_size(Pos2::new(tl.x + 3.5, ry), Vec2::new(7.2, 3.8));
+        p.rect_filled(ring, CornerRadius::same(2), ICON_GRAY_ACTIVE);
     }
 }
 
-fn draw_doc_icon(p: &Painter, c: Pos2) {
-    let col = Color32::from_rgb(0x82, 0x82, 0x82);
-    let r = Rect::from_center_size(c, Vec2::new(18.0, 23.0));
-    p.rect_stroke(r, CornerRadius::same(2), Stroke::new(2.0, col), StrokeKind::Inside);
-    p.line_segment(
-        [Pos2::new(r.right() - 6.0, r.top() + 1.0), Pos2::new(r.right() - 1.0, r.top() + 6.0)],
-        Stroke::new(2.0, col),
-    );
+/// Exact RapidTyping 5.5 `Image_45x45.png` (col=4, row=1) Document Icon (`22 x 28` px):
+/// thick `2.6px` `#888888` rounded outline + solid filled folded top-right corner triangle!
+fn draw_doc_icon(p: &Painter, tl: Pos2) {
+    let r = Rect::from_min_size(tl, Vec2::new(22.0, 28.0));
+    let fold = 8.5_f32;
+    p.rect_stroke(r, CornerRadius::same(3), Stroke::new(2.6, ICON_GRAY_ACTIVE), StrokeKind::Inside);
+    // Erase top-right corner outside diagonal with toolbar background
+    p.add(Shape::convex_polygon(
+        vec![
+            Pos2::new(r.right() - fold + 1.0, r.top() - 0.5),
+            Pos2::new(r.right() + 0.5, r.top() - 0.5),
+            Pos2::new(r.right() + 0.5, r.top() + fold - 1.0),
+        ],
+        TOOLBAR_BG,
+        Stroke::NONE,
+    ));
+    // Solid filled `#888888` folded page triangle!
+    p.add(Shape::convex_polygon(
+        vec![
+            Pos2::new(r.right() - fold, r.top() + 0.5),
+            Pos2::new(r.right() - 0.5, r.top() + fold),
+            Pos2::new(r.right() - fold, r.top() + fold),
+        ],
+        ICON_GRAY_ACTIVE,
+        Stroke::NONE,
+    ));
 }
 
+/// Exact RapidTyping 5.5 crisp black `12 x 5.5` px dropdown triangle (`x=[183..195], y=[22..28]`).
 fn draw_down_arrow(p: &Painter, c: Pos2, col: Color32) {
     p.add(Shape::convex_polygon(
         vec![
-            Pos2::new(c.x - 5.0, c.y - 2.0),
-            Pos2::new(c.x + 5.0, c.y - 2.0),
-            Pos2::new(c.x, c.y + 3.5),
+            Pos2::new(c.x - 5.8, c.y - 2.6),
+            Pos2::new(c.x + 5.8, c.y - 2.6),
+            Pos2::new(c.x, c.y + 3.2),
         ],
         col,
         Stroke::NONE,
     ));
 }
 
-fn draw_restart_arrow(p: &Painter, c: Pos2, col: Color32) {
-    let pts = vec![
-        Pos2::new(c.x - 5.5, c.y - 2.0),
-        Pos2::new(c.x, c.y - 5.5),
-        Pos2::new(c.x + 6.5, c.y - 3.5),
-        Pos2::new(c.x + 9.0, c.y + 1.5),
-        Pos2::new(c.x + 7.5, c.y + 6.5),
-    ];
-    p.add(Shape::Path(PathShape::line(pts, Stroke::new(2.8, col))));
+/// Exact RapidTyping 5.5 `Image_45x45.png` (col=2/3, row=2) Solid Curved Undo/Restart Arrow (`25 x 13` px):
+/// smooth tapered arch quad-strip + crisp left-pointing arrowhead triangle rendered via GPU Mesh.
+fn draw_restart_arrow(p: &Painter, tl: Pos2, col: Color32) {
+    let pt = |x: f32, y: f32| Pos2::new(tl.x + x, tl.y + y);
+
+    // 1. Solid left-pointing triangular arrowhead
     p.add(Shape::convex_polygon(
-        vec![
-            Pos2::new(c.x - 9.5, c.y + 1.5),
-            Pos2::new(c.x - 5.5, c.y - 7.0),
-            Pos2::new(c.x - 1.5, c.y + 1.0),
-        ],
+        vec![pt(5.2, 0.2), pt(0.2, 10.6), pt(11.6, 12.2)],
         col,
         Stroke::NONE,
     ));
+
+    // 2. Smooth tapered curved arch tail (exact silhouette traced from Image_45x45.png!)
+    let upper = [
+        pt(6.2, 3.3),
+        pt(9.2, 2.2),
+        pt(12.5, 1.3),
+        pt(15.8, 1.1),
+        pt(18.8, 1.6),
+        pt(21.4, 2.8),
+        pt(23.4, 4.9),
+        pt(24.5, 7.6),
+        pt(24.8, 10.6),
+    ];
+    let lower = [
+        pt(7.2, 8.6),
+        pt(10.0, 6.8),
+        pt(12.8, 5.7),
+        pt(15.6, 5.3),
+        pt(18.2, 5.5),
+        pt(20.5, 6.3),
+        pt(22.4, 7.6),
+        pt(23.8, 9.2),
+        pt(24.8, 10.6),
+    ];
+    let mut mesh = Mesh::default();
+    for i in 0..upper.len() {
+        mesh.vertices.push(Vertex { pos: upper[i], uv: egui::epaint::WHITE_UV, color: col });
+        mesh.vertices.push(Vertex { pos: lower[i], uv: egui::epaint::WHITE_UV, color: col });
+    }
+    for i in 0..(upper.len() as u32 - 1) {
+        let a = i * 2;
+        mesh.add_triangle(a, a + 1, a + 2);
+        mesh.add_triangle(a + 1, a + 3, a + 2);
+    }
+    p.add(Shape::mesh(mesh));
 }

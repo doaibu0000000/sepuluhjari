@@ -23,7 +23,7 @@ pub fn english_courses() -> Vec<Course> {
             view_mode: LessonViewMode::OneLineStaticCursor,
             error_behavior: ErrorBehavior::TypeRightChar,
             disable_backspace: false,
-            goal_wpm: 15,
+            goal_wpm: 20,
             max_error_pct: 5.0,
             max_slowdown_pct: 10.0,
             show_speed_in_toolbar: false,
