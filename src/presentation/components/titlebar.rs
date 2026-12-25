@@ -67,14 +67,12 @@ pub const RAPID_LANGUAGES: &[(u32, &str)] = &[
 pub fn show_titlebar(
     ui: &mut Ui,
     active_tab: AppTab,
-    student_name: &str,
     accent: [u8; 3],
     lang: LanguageCode,
     active_lang_id: u32,
     menu_open: &mut bool,
     lang_submenu_open: &mut bool,
     results_mode: bool,
-    app_icon: Option<&egui::TextureHandle>,
 ) -> TitleBarAction {
     let mut action = TitleBarAction::None;
 
@@ -165,37 +163,6 @@ pub fn show_titlebar(
     if drag_resp.double_clicked() {
         let is_max = ui.input(|i| i.viewport().maximized.unwrap_or(false));
         ui.ctx().send_viewport_cmd(ViewportCommand::Maximized(!is_max));
-    }
-
-    let title = format!("{student_name} - Sepuluh Jari 1.0");
-    if let Some(tex) = app_icon {
-        let galley = painter.layout_no_wrap(
-            title.clone(),
-            FontId::proportional(13.5),
-            Color32::from_rgb(0xEB, 0xEB, 0xEB),
-        );
-        let total_w = 19.0 + 7.0 + galley.size().x;
-        let start_x = bar_rect.center().x - total_w * 0.5;
-        let icon_r = Rect::from_center_size(Pos2::new(start_x + 9.5, bar_rect.center().y), Vec2::splat(19.0));
-        painter.image(
-            tex.id(),
-            icon_r,
-            Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
-            Color32::WHITE,
-        );
-        painter.galley(
-            Pos2::new(start_x + 26.0, bar_rect.center().y - galley.size().y * 0.5),
-            galley,
-            Color32::WHITE,
-        );
-    } else {
-        painter.text(
-            bar_rect.center(),
-            Align2::CENTER_CENTER,
-            title,
-            FontId::proportional(13.5),
-            Color32::from_rgb(0xEB, 0xEB, 0xEB),
-        );
     }
 
     let glyph_col = Color32::from_rgb(0xAE, 0xAE, 0xAE);

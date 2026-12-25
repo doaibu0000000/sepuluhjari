@@ -372,14 +372,12 @@ impl eframe::App for SepuluhJariApp {
                 show_titlebar(
                     ui,
                     self.state.active_tab,
-                    &student_name,
                     accent,
                     self.state.persisted.settings.language,
                     self.state.persisted.settings.language_id,
                     &mut self.state.menu_open,
                     &mut self.state.menu_lang_hovered,
                     results_open,
-                    self.state.app_icon_tex.as_ref(),
                 )
             })
             .inner;
