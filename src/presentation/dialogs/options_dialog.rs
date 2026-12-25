@@ -189,8 +189,14 @@ pub fn show_options_dialog(
                         }
                         OptionsTab::Language => {
                             ui.strong("Program language / Bahasa Program");
-                            changed |= ui.radio_value(&mut settings.language, LanguageCode::En, "English (RapidTyping 5.5 Classic)").changed();
-                            changed |= ui.radio_value(&mut settings.language, LanguageCode::Id, "Bahasa Indonesia").changed();
+                            if ui.radio_value(&mut settings.language, LanguageCode::En, "English USA (RapidTyping 5.5 Classic)").changed() {
+                                settings.language_id = 1033;
+                                changed = true;
+                            }
+                            if ui.radio_value(&mut settings.language, LanguageCode::Id, "Bahasa Indonesia").changed() {
+                                settings.language_id = 1057;
+                                changed = true;
+                            }
                             ui.separator();
                             changed |= ui.checkbox(&mut settings.show_id_courses, tr(lang, "Include Bahasa Indonesia courses (ID 1–2) in Course dropdown", "Tampilkan kursus Bahasa Indonesia (ID 1–2) di daftar kursus")).changed();
                         }

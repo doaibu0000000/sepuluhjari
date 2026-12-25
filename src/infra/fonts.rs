@@ -34,6 +34,36 @@ pub fn install_system_fonts(ctx: &egui::Context) {
         }
     }
 
+    // Native Windows fallback fonts matching RapidTyping 5.5's Win32 HMENU font linking
+    // so Devanagari (`हिंदी`), Bengali (`বাংলা (ভারত)`), and Simplified/Traditional Chinese
+    // (`中文（简体，中国`, `中文（繁體，台灣`) render crisply in the 38-language `Program language` submenu.
+    let prop_fallbacks: &[(&str, &[&str])] = &[
+        ("win_indic", &["C:\\Windows\\Fonts\\Nirmala.ttc", "C:\\Windows\\Fonts\\mangal.ttf"]),
+        (
+            "win_cjk",
+            &[
+                "C:\\Windows\\Fonts\\msyh.ttc",
+                "C:\\Windows\\Fonts\\msjh.ttc",
+                "C:\\Windows\\Fonts\\simsun.ttc",
+            ],
+        ),
+    ];
+    let mut insert_at = if fonts.font_data.contains_key("win_ui") { 1 } else { 0 };
+    for (name, candidates) in prop_fallbacks {
+        for path in *candidates {
+            if let Ok(bytes) = std::fs::read(path) {
+                fonts
+                    .font_data
+                    .insert((*name).into(), Arc::new(FontData::from_owned(bytes)));
+                let list = fonts.families.entry(FontFamily::Proportional).or_default();
+                let pos = insert_at.min(list.len());
+                list.insert(pos, (*name).into());
+                insert_at += 1;
+                break;
+            }
+        }
+    }
+
     let kb_family = FontFamily::Name(KEYBOARD_FONT_FAMILY.into());
     if let Ok(arial) = std::fs::read("C:\\Windows\\Fonts\\arial.ttf") {
         fonts

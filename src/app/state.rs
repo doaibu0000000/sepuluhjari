@@ -23,6 +23,7 @@ pub struct AppState {
 
     pub active_tab: AppTab,
     pub menu_open: bool,
+    pub menu_lang_hovered: bool,
     pub volume_popup_open: bool,
     pub toolbar_popup: ToolbarPopup,
 
@@ -61,6 +62,7 @@ impl AppState {
             audio: AudioAdapter::new(),
             active_tab: AppTab::Lesson,
             menu_open: false,
+            menu_lang_hovered: false,
             volume_popup_open: false,
             toolbar_popup: ToolbarPopup::None,
             options_dialog: None,

@@ -61,9 +61,15 @@ pub struct StudentProfile {
     pub created_at: i64,
 }
 
+fn default_language_id() -> u32 {
+    1033 // English USA (`Resources\Language\All\English-USA.xml`)
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppSettings {
     pub language: LanguageCode,
+    #[serde(default = "default_language_id")]
+    pub language_id: u32,
     pub wallpaper: WallpaperTheme,
     pub keyboard_scheme: KeyboardColorScheme,
     pub titlebar_accent: [u8; 3],
@@ -85,6 +91,7 @@ impl Default for AppSettings {
     fn default() -> Self {
         Self {
             language: LanguageCode::En,
+            language_id: default_language_id(),
             wallpaper: WallpaperTheme::Light,
             keyboard_scheme: KeyboardColorScheme::FiveColours,
             titlebar_accent: [0x36, 0x36, 0x36],

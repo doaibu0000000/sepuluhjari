@@ -1,7 +1,7 @@
 use crate::app::state::AppState;
 use crate::domain::course::{Course, CourseLevel, ErrorBehavior, Lesson, LessonViewMode};
 use crate::domain::metrics::{LessonResult, OverallRating};
-use crate::domain::profile::{AppTab, StudentProfile};
+use crate::domain::profile::{AppTab, LanguageCode, StudentProfile};
 use crate::domain::typing_engine::KeyOutcome;
 use crate::infra::storage;
 use crate::presentation::components::canvas::show_canvas;
@@ -375,7 +375,9 @@ impl eframe::App for SepuluhJariApp {
                     &student_name,
                     accent,
                     self.state.persisted.settings.language,
+                    self.state.persisted.settings.language_id,
                     &mut self.state.menu_open,
+                    &mut self.state.menu_lang_hovered,
                     results_open,
                     self.state.app_icon_tex.as_ref(),
                 )
@@ -392,6 +394,30 @@ impl eframe::App for SepuluhJariApp {
             }
             TitleBarAction::OpenOptions(tab) => {
                 self.state.options_dialog = Some(tab);
+            }
+            TitleBarAction::SelectLanguage(lid) => {
+                self.state.persisted.settings.language_id = lid;
+                self.state.persisted.settings.language = if lid == 1057 {
+                    LanguageCode::Id
+                } else {
+                    LanguageCode::En
+                };
+                self.state.persist();
+            }
+            TitleBarAction::OpenHelp => {
+                let _ = std::process::Command::new("explorer")
+                    .arg("https://github.com/doaibu0000000/sepuluhjari#readme")
+                    .spawn();
+            }
+            TitleBarAction::OpenHomePage => {
+                let _ = std::process::Command::new("explorer")
+                    .arg("https://github.com/doaibu0000000/sepuluhjari")
+                    .spawn();
+            }
+            TitleBarAction::OpenUpdate => {
+                let _ = std::process::Command::new("explorer")
+                    .arg("https://github.com/doaibu0000000/sepuluhjari/releases")
+                    .spawn();
             }
             TitleBarAction::OpenStudents => {
                 self.state.student_dialog_open = true;
