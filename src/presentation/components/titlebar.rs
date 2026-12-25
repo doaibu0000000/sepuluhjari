@@ -1,7 +1,9 @@
 use crate::data::i18n::tr;
 use crate::domain::profile::{AppTab, LanguageCode};
 use crate::presentation::dialogs::options_dialog::OptionsTab;
-use crate::presentation::theme::{MENU_HOVER_BLUE, TEXT_PRIMARY, draw_menu_separator, rapid_popup_frame};
+use crate::presentation::theme::{
+    MENU_HOVER_BLUE, TEXT_PRIMARY, draw_rapid_top_separator, rapid_popup_frame,
+};
 use egui::{
     Align2, Color32, CornerRadius, FontId, Id, Order, Painter, Pos2, Rect, Sense, Shape, Stroke,
     StrokeKind, Ui, Vec2, ViewportCommand, epaint::PathShape,
@@ -207,13 +209,15 @@ pub fn show_titlebar(
 
     // Authentic shadowed RapidTyping `≡` Popup Menu (English.xml IDs 1700..1712)
     if *menu_open {
-        let popup_pos = Pos2::new((menu_rect.right() - 245.0).max(8.0), bar_rect.bottom());
+        let popup_outer_w = 256.0;
+        let popup_content_w = popup_outer_w - 6.0;
+        let popup_pos = Pos2::new((menu_rect.right() - popup_outer_w).max(8.0), bar_rect.bottom() - 1.0);
         let area_resp = egui::Area::new(Id::unique("rt_options_popup"))
             .order(Order::Foreground)
             .fixed_pos(popup_pos)
             .show(ui.ctx(), |ui| {
                 rapid_popup_frame().show(ui, |ui| {
-                    ui.set_min_width(240.0);
+                    ui.spacing_mut().item_spacing = Vec2::ZERO;
                     let option_rows: &[(&str, &str, &str, OptionsTab)] = &[
                         ("⌨", "Keyboard", "Keyboard & Jari", OptionsTab::Keyboard),
                         ("🎨", "Background and text colour", "Latar & Warna Teks", OptionsTab::Background),
@@ -224,22 +228,20 @@ pub fn show_titlebar(
                         ("🌐", "Program language", "Bahasa Program", OptionsTab::Language),
                     ];
                     for &(glyph, en, id, tab) in option_rows {
-                        if rapid_menu_row(ui, glyph, tr(lang, en, id), None) {
+                        if rapid_menu_row(ui, popup_content_w, glyph, tr(lang, en, id), None, false) {
                             action = TitleBarAction::OpenOptions(tab);
                             *menu_open = false;
                         }
                     }
-                    draw_menu_separator(ui);
-                    if rapid_menu_row(ui, "👤", tr(lang, "Logout / Switch student", "Ganti / Tambah Siswa"), Some("Ctrl+L")) {
+                    if rapid_menu_row(ui, popup_content_w, "👤", tr(lang, "Logout / Switch student", "Ganti / Tambah Siswa"), Some("Ctrl+L"), true) {
                         action = TitleBarAction::OpenStudents;
                         *menu_open = false;
                     }
-                    if rapid_menu_row(ui, "ℹ", tr(lang, "About", "Tentang Sepuluh Jari"), Some("F1")) {
+                    if rapid_menu_row(ui, popup_content_w, "ℹ", tr(lang, "About", "Tentang Sepuluh Jari"), Some("F1"), false) {
                         action = TitleBarAction::OpenAbout;
                         *menu_open = false;
                     }
-                    draw_menu_separator(ui);
-                    if rapid_menu_row(ui, "✕", tr(lang, "Exit", "Keluar"), Some("Alt+F4")) {
+                    if rapid_menu_row(ui, popup_content_w, "✕", tr(lang, "Exit", "Keluar"), Some("Alt+F4"), true) {
                         action = TitleBarAction::Exit;
                         *menu_open = false;
                     }
@@ -258,36 +260,47 @@ pub fn show_titlebar(
     action
 }
 
-fn rapid_menu_row(ui: &mut Ui, glyph: &str, label: &str, shortcut: Option<&str>) -> bool {
-    let desired = Vec2::new(ui.available_width().max(230.0), 27.0);
-    let (rect, resp) = ui.allocate_exact_size(desired, Sense::click());
+fn rapid_menu_row(
+    ui: &mut Ui,
+    content_w: f32,
+    glyph: &str,
+    label: &str,
+    shortcut: Option<&str>,
+    top_separator: bool,
+) -> bool {
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(content_w, 30.0), Sense::click());
+    if top_separator {
+        draw_rapid_top_separator(ui.painter(), rect);
+    }
+    let draw_rect = Rect::from_min_max(rect.min, Pos2::new(rect.right(), rect.bottom() - 3.0));
     let hovered = resp.hovered();
     if hovered {
-        ui.painter().rect_filled(rect, CornerRadius::ZERO, MENU_HOVER_BLUE);
+        ui.painter().rect_filled(draw_rect, CornerRadius::ZERO, MENU_HOVER_BLUE);
     }
     let fg = if hovered { Color32::WHITE } else { TEXT_PRIMARY };
     let muted = if hovered { Color32::from_rgb(0xE0, 0xEC, 0xFF) } else { Color32::from_rgb(0x6E, 0x76, 0x80) };
+    let cy = draw_rect.center().y;
 
     ui.painter().text(
-        Pos2::new(rect.left() + 14.0, rect.center().y),
+        Pos2::new(draw_rect.left() + 14.0, cy),
         Align2::CENTER_CENTER,
         glyph,
-        FontId::proportional(12.5),
+        FontId::proportional(13.5),
         fg,
     );
     ui.painter().text(
-        Pos2::new(rect.left() + 30.0, rect.center().y),
+        Pos2::new(draw_rect.left() + 32.0, cy),
         Align2::LEFT_CENTER,
         label,
-        FontId::proportional(13.0),
+        FontId::proportional(14.5),
         fg,
     );
     if let Some(sc) = shortcut {
         ui.painter().text(
-            Pos2::new(rect.right() - 10.0, rect.center().y),
+            Pos2::new(draw_rect.right() - 8.0, cy),
             Align2::RIGHT_CENTER,
             sc,
-            FontId::proportional(11.5),
+            FontId::proportional(12.5),
             muted,
         );
     }

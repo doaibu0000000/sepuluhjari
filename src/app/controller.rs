@@ -401,7 +401,7 @@ impl eframe::App for SepuluhJariApp {
                         .collect();
 
                     let toolbar_act = egui::Panel::top("rt_lesson_toolbar")
-                        .exact_size(42.0)
+                        .exact_size(46.0)
                         .frame(egui::Frame::NONE)
                         .show(ui, |ui| {
                             show_toolbar(

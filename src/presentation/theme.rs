@@ -1,29 +1,74 @@
 use egui::{Color32, CornerRadius, Mesh, Painter, Pos2, Rect, Shadow, Shape, Stroke, epaint::Vertex};
 
-pub const MENU_BG: Color32 = Color32::from_rgb(0xF2, 0xF2, 0xF2);
-pub const MENU_BORDER: Color32 = Color32::from_rgb(0x9C, 0x9C, 0x9C);
-pub const MENU_HOVER_BLUE: Color32 = Color32::from_rgb(0x00, 0x78, 0xD7);
-pub const MENU_SEPARATOR: Color32 = Color32::from_rgb(0xC8, 0xC8, 0xC8);
-pub const TOOLBAR_BG: Color32 = Color32::from_rgb(0xF3, 0xF3, 0xF3);
-pub const TOOLBAR_BORDER: Color32 = Color32::from_rgb(0xC4, 0xC4, 0xC4);
+pub const MENU_BG: Color32 = Color32::from_rgb(0xF0, 0xF0, 0xF0);
+pub const MENU_BORDER: Color32 = Color32::from_rgb(0xA0, 0xA0, 0xA0);
+pub const MENU_HOVER_BLUE: Color32 = Color32::from_rgb(0x00, 0x78, 0xD4);
+pub const MENU_SEPARATOR: Color32 = Color32::from_rgb(0xA0, 0xA0, 0xA0);
+pub const TOOLBAR_BG: Color32 = Color32::from_rgb(0xF0, 0xF0, 0xF0);
+pub const TOOLBAR_BORDER: Color32 = Color32::from_rgb(0xA0, 0xA0, 0xA0);
 pub const KEYBOARD_TRAY_BG: Color32 = Color32::from_rgb(0xA0, 0xA0, 0xA0);
-pub const TEXT_PRIMARY: Color32 = Color32::from_rgb(0x1C, 0x1C, 0x1C);
+pub const TEXT_PRIMARY: Color32 = Color32::from_rgb(0x00, 0x00, 0x00);
 pub const RAPID_GREEN: Color32 = Color32::from_rgb(0x26, 0xB2, 0x00);
 pub const RAPID_RED: Color32 = Color32::from_rgb(0xFF, 0x23, 0x23);
 
-/// Authentic RapidTyping 5.5 Windows popup frame with crisp 1px border & soft drop shadow
-/// (matching Images 2 & 3 pixel-for-pixel!).
+/// Authentic RapidTyping 5.5 Win32 owner-drawn popup menu frame (`OnMeasureItem` / `OnDrawItem`
+/// at `0x14013b200..0x14013bbb0`):
+/// - `#F0F0F0` background, 1px `#A0A0A0` border, 2px inner padding (`inner_margin = 3` including 1px stroke)
+/// - Exact outer height = `3 + sum(row_heights) + 3` (`192px` Course, `122px` Lesson Sections, `285px` Lesson Submenu)
 pub fn rapid_popup_frame() -> egui::Frame {
     egui::Frame::NONE
         .fill(MENU_BG)
         .stroke(Stroke::new(1.0, MENU_BORDER))
         .shadow(Shadow {
             offset: [3, 3],
-            blur: 7,
+            blur: 6,
             spread: 0,
-            color: Color32::from_rgba_unmultiplied(0, 0, 0, 72),
+            color: Color32::from_rgba_unmultiplied(0, 0, 0, 76),
         })
-        .inner_margin(egui::Margin::symmetric(2, 4))
+        .inner_margin(egui::Margin::symmetric(2, 2))
+}
+
+/// Exact RapidTyping 5.5 6-vertex filled checkmark polygon (`0x140140360..0x140140465`).
+/// Coordinates in `[0..36]` space scaled by `size / 36.0` (where `size = rcDraw.height - 4.0`).
+pub fn draw_rapid_checkmark(painter: &Painter, top_left: Pos2, size: f32, color: Color32) {
+    let s = size / 36.0;
+    let pt = |x: f32, y: f32| Pos2::new(top_left.x + x * s, top_left.y + y * s);
+    let p0 = pt(0.0, 14.0);
+    let p1 = pt(9.0, 25.0);
+    let p2 = pt(25.0, 4.0);
+    let p3 = pt(23.0, 0.0);
+    let p4 = pt(9.0, 17.0);
+    let p5 = pt(3.5, 10.0);
+
+    // Triangulate the non-convex 6-vertex chevron cleanly into two convex quads
+    let mut mesh = Mesh::default();
+    for pos in [p0, p1, p2, p3, p4, p5] {
+        mesh.vertices.push(Vertex {
+            pos,
+            uv: egui::epaint::WHITE_UV,
+            color,
+        });
+    }
+    // Left arm: p0 -> p1 -> p4 -> p5
+    mesh.add_triangle(0, 1, 4);
+    mesh.add_triangle(0, 4, 5);
+    // Right arm: p1 -> p2 -> p3 -> p4
+    mesh.add_triangle(1, 2, 3);
+    mesh.add_triangle(1, 3, 4);
+    painter.add(Shape::mesh(mesh));
+}
+
+/// Exact RapidTyping 5.5 item top separator (`OnDrawItem` at `0x14013b7f1..0x14013b803`,
+/// drawn inside the 3px gap right above the item with zero added row height).
+pub fn draw_rapid_top_separator(painter: &Painter, row_rect: Rect) {
+    let y = row_rect.top() - 1.5;
+    painter.line_segment(
+        [
+            Pos2::new(row_rect.left() + 0.5, y),
+            Pos2::new(row_rect.right() - 0.5, y),
+        ],
+        Stroke::new(1.0, MENU_SEPARATOR),
+    );
 }
 
 pub fn draw_vertical_gradient(painter: &Painter, rect: Rect, stops: &[(f32, Color32)]) {
@@ -154,19 +199,6 @@ pub fn blend_color(a: Color32, b: Color32, t: f32) -> Color32 {
         ((c1 as f32) * (1.0 - t) + (c2 as f32) * t).clamp(0.0, 255.0) as u8
     };
     Color32::from_rgb(mix(a.r(), b.r()), mix(a.g(), b.g()), mix(a.b(), b.b()))
-}
-
-pub fn draw_menu_separator(ui: &mut egui::Ui) {
-    ui.add_space(3.0);
-    let (_, sep) = ui.allocate_space(egui::Vec2::new(ui.available_width(), 1.0));
-    ui.painter().line_segment(
-        [
-            Pos2::new(sep.left() + 6.0, sep.center().y),
-            Pos2::new(sep.right() - 6.0, sep.center().y),
-        ],
-        Stroke::new(1.0, MENU_SEPARATOR),
-    );
-    ui.add_space(3.0);
 }
 
 pub fn rapid_button(label: &str, primary: bool) -> egui::Button<'_> {
