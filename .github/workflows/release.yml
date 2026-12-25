@@ -1,0 +1,55 @@
+name: Build & Release Windows
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build Sepuluh Jari (Release)
+        run: cargo build --release --bin sepuluh-jari
+
+      - name: Compress payload & build Setup Wizard Installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path installer | Out-Null
+          $in = [System.IO.File]::OpenRead("target\release\sepuluh-jari.exe")
+          $out = [System.IO.File]::Create("installer\sepuluh-jari.exe.gz")
+          $gz = New-Object System.IO.Compression.GzipStream($out, [System.IO.Compression.CompressionLevel]::Optimal)
+          $in.CopyTo($gz)
+          $gz.Dispose(); $out.Dispose(); $in.Dispose()
+          cargo build --release --features installer --bin sepuluh-jari-setup
+
+      - name: Package release artifacts
+        shell: pwsh
+        run: |
+          $ver = if ($env:GITHUB_REF_NAME -match '^v') { $env:GITHUB_REF_NAME } else { "v1.0.0" }
+          New-Item -ItemType Directory -Force -Path dist-release\portable | Out-Null
+          Copy-Item target\release\sepuluh-jari.exe "dist-release\portable\Sepuluh Jari.exe"
+          Copy-Item target\release\sepuluh-jari-setup.exe "dist-release\SepuluhJari-Setup-$ver-win64.exe"
+          Compress-Archive -Path "dist-release\portable\*" -DestinationPath "dist-release\SepuluhJari-Portable-$ver-win64.zip" -Force
+          Get-FileHash "dist-release\SepuluhJari-Setup-$ver-win64.exe","dist-release\SepuluhJari-Portable-$ver-win64.zip" -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } |
+            Set-Content "dist-release\SHA256SUMS.txt"
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist-release/*.exe
+            dist-release/*.zip
+            dist-release/SHA256SUMS.txt

@@ -1,0 +1,95 @@
+use egui::{Color32, CornerRadius, Mesh, Painter, Pos2, Rect, Shadow, Shape, Stroke, epaint::Vertex};
+
+pub const MENU_BG: Color32 = Color32::from_rgb(0xF2, 0xF2, 0xF2);
+pub const MENU_BORDER: Color32 = Color32::from_rgb(0x9C, 0x9C, 0x9C);
+pub const MENU_HOVER_BLUE: Color32 = Color32::from_rgb(0x00, 0x78, 0xD7);
+pub const MENU_SEPARATOR: Color32 = Color32::from_rgb(0xC8, 0xC8, 0xC8);
+pub const TOOLBAR_BG: Color32 = Color32::from_rgb(0xF3, 0xF3, 0xF3);
+pub const TOOLBAR_BORDER: Color32 = Color32::from_rgb(0xC4, 0xC4, 0xC4);
+pub const KEYBOARD_TRAY_BG: Color32 = Color32::from_rgb(0x96, 0x96, 0x96);
+pub const TEXT_PRIMARY: Color32 = Color32::from_rgb(0x1C, 0x1C, 0x1C);
+pub const RAPID_GREEN: Color32 = Color32::from_rgb(0x26, 0xB2, 0x00);
+pub const RAPID_RED: Color32 = Color32::from_rgb(0xFF, 0x23, 0x23);
+
+/// Authentic RapidTyping 5.5 Windows popup frame with crisp 1px border & soft drop shadow
+/// (matching Images 2 & 3 pixel-for-pixel!).
+pub fn rapid_popup_frame() -> egui::Frame {
+    egui::Frame::NONE
+        .fill(MENU_BG)
+        .stroke(Stroke::new(1.0, MENU_BORDER))
+        .shadow(Shadow {
+            offset: [3, 3],
+            blur: 7,
+            spread: 0,
+            color: Color32::from_rgba_unmultiplied(0, 0, 0, 72),
+        })
+        .inner_margin(egui::Margin::symmetric(2, 4))
+}
+
+pub fn draw_vertical_gradient(painter: &Painter, rect: Rect, stops: &[(f32, Color32)]) {
+    for pair in stops.windows(2) {
+        let (t0, c0) = pair[0];
+        let (t1, c1) = pair[1];
+        let y0 = rect.top() + rect.height() * t0;
+        let y1 = rect.top() + rect.height() * t1;
+        let mut mesh = Mesh::default();
+        let v0 = mesh.vertices.len() as u32;
+        mesh.vertices.push(Vertex { pos: Pos2::new(rect.left(), y0), uv: egui::epaint::WHITE_UV, color: c0 });
+        mesh.vertices.push(Vertex { pos: Pos2::new(rect.right(), y0), uv: egui::epaint::WHITE_UV, color: c0 });
+        mesh.vertices.push(Vertex { pos: Pos2::new(rect.right(), y1), uv: egui::epaint::WHITE_UV, color: c1 });
+        mesh.vertices.push(Vertex { pos: Pos2::new(rect.left(), y1), uv: egui::epaint::WHITE_UV, color: c1 });
+        mesh.add_triangle(v0, v0 + 1, v0 + 2);
+        mesh.add_triangle(v0, v0 + 2, v0 + 3);
+        painter.add(Shape::mesh(mesh));
+    }
+}
+
+pub fn draw_bevel_rect(painter: &Painter, r: Rect, top: Color32, mid: Color32, bot: Color32) {
+    let mid_y = r.top() + r.height() * 0.54;
+    let mut mesh = Mesh::default();
+    let v0 = mesh.vertices.len() as u32;
+    mesh.vertices.push(Vertex { pos: Pos2::new(r.left(), r.top()), uv: egui::epaint::WHITE_UV, color: top });
+    mesh.vertices.push(Vertex { pos: Pos2::new(r.right(), r.top()), uv: egui::epaint::WHITE_UV, color: top });
+    mesh.vertices.push(Vertex { pos: Pos2::new(r.right(), mid_y), uv: egui::epaint::WHITE_UV, color: mid });
+    mesh.vertices.push(Vertex { pos: Pos2::new(r.left(), mid_y), uv: egui::epaint::WHITE_UV, color: mid });
+    mesh.vertices.push(Vertex { pos: Pos2::new(r.right(), r.bottom()), uv: egui::epaint::WHITE_UV, color: bot });
+    mesh.vertices.push(Vertex { pos: Pos2::new(r.left(), r.bottom()), uv: egui::epaint::WHITE_UV, color: bot });
+    mesh.add_triangle(v0, v0 + 1, v0 + 2);
+    mesh.add_triangle(v0, v0 + 2, v0 + 3);
+    mesh.add_triangle(v0 + 3, v0 + 2, v0 + 4);
+    mesh.add_triangle(v0 + 3, v0 + 4, v0 + 5);
+    painter.add(Shape::mesh(mesh));
+}
+
+pub fn blend_color(a: Color32, b: Color32, t: f32) -> Color32 {
+    let mix = |c1: u8, c2: u8| -> u8 {
+        ((c1 as f32) * (1.0 - t) + (c2 as f32) * t).clamp(0.0, 255.0) as u8
+    };
+    Color32::from_rgb(mix(a.r(), b.r()), mix(a.g(), b.g()), mix(a.b(), b.b()))
+}
+
+pub fn draw_menu_separator(ui: &mut egui::Ui) {
+    ui.add_space(3.0);
+    let (_, sep) = ui.allocate_space(egui::Vec2::new(ui.available_width(), 1.0));
+    ui.painter().line_segment(
+        [
+            Pos2::new(sep.left() + 6.0, sep.center().y),
+            Pos2::new(sep.right() - 6.0, sep.center().y),
+        ],
+        Stroke::new(1.0, MENU_SEPARATOR),
+    );
+    ui.add_space(3.0);
+}
+
+pub fn rapid_button(label: &str, primary: bool) -> egui::Button<'_> {
+    if primary {
+        egui::Button::new(egui::RichText::new(label).color(Color32::WHITE).strong())
+            .fill(Color32::from_rgb(0x2D, 0x9C, 0x3A))
+            .corner_radius(CornerRadius::same(3))
+    } else {
+        egui::Button::new(egui::RichText::new(label).color(TEXT_PRIMARY))
+            .fill(Color32::from_rgb(0xE8, 0xEB, 0xF0))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(0xB8, 0xBF, 0xC8)))
+            .corner_radius(CornerRadius::same(3))
+    }
+}

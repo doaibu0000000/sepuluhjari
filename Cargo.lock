@@ -2042,12 +2042,13 @@ checksum = "cd0b0ec5f1c1ca621c432a25813d8d60c88abe6d3e08a3eb9cf37d97a0fe3d73"
 
 [[package]]
 name = "sepuluh-jari"
-version = "5.5.0"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "dirs",
  "eframe",
  "egui",
+ "flate2",
  "image",
  "rfd",
  "serde",

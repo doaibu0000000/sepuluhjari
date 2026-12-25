@@ -1,13 +1,24 @@
 [package]
 name = "sepuluh-jari"
-version = "5.5.0"
+version = "1.0.0"
 edition = "2024"
-description = "Sepuluh Jari - Aplikasi Belajar Mengetik 10 Jari Desktop (Full Rust + egui)"
-authors = ["Agung"]
+description = "Sepuluh Jari - Aplikasi desktop Windows native (100% Pure Rust + egui) untuk belajar mengetik 10 jari"
+authors = ["Agung <doaibu0000000@users.noreply.github.com>"]
+license = "MIT"
+repository = "https://github.com/doaibu0000000/sepuluhjari"
 
 [[bin]]
 name = "sepuluh-jari"
 path = "src/main.rs"
+
+[[bin]]
+name = "sepuluh-jari-setup"
+path = "src/bin/setup_installer.rs"
+required-features = ["installer"]
+
+[features]
+default = []
+installer = ["dep:flate2"]
 
 [dependencies]
 eframe = { version = "0.38.1", default-features = false, features = [
@@ -23,6 +34,7 @@ chrono = { version = "0.4.46", features = ["serde"] }
 dirs = "7.0.0"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 rfd = "0.18.0"
+flate2 = { version = "1.1.11", optional = true }
 
 [build-dependencies]
 winresource = "0.1.34"

@@ -1,9 +1,0 @@
-pub mod canvas;
-pub mod editor_view;
-pub mod hint_bar;
-pub mod keyboard_view;
-pub mod options_modal;
-pub mod result_view;
-pub mod statistics_view;
-pub mod titlebar;
-pub mod toolbar;

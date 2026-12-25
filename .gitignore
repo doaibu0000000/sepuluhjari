@@ -2,6 +2,10 @@
 /target/
 **/*.rs.bk
 
+# Installer build staging artifacts (uploaded to GitHub Releases, not committed)
+/installer/*.gz
+/dist-release/
+
 # OS & Editor files
 .vscode/*
 !.vscode/extensions.json
