@@ -1,8 +1,11 @@
 use egui::{FontData, FontDefinitions, FontFamily};
 use std::sync::Arc;
 
-/// Loads native Windows `courbd.ttf` (Courier New Bold) for lesson text and `segoeui.ttf`/`arial.ttf`
-/// for interface & keyboard legends — matching RapidTyping `Resources\Preference\Font.xml`.
+pub const KEYBOARD_FONT_FAMILY: &str = "KeyboardArial";
+
+/// Loads native Windows `courbd.ttf` (Courier New Bold) for lesson text, `segoeui.ttf`
+/// for UI controls, and `arial.ttf` for keyboard keycap legends — exact RapidTyping 5.5
+/// `Resources\Preference\Font.xml` specification.
 pub fn install_system_fonts(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();
 
@@ -29,6 +32,24 @@ pub fn install_system_fonts(ctx: &egui::Context) {
                 .insert(0, "win_ui".into());
             break;
         }
+    }
+
+    let kb_family = FontFamily::Name(KEYBOARD_FONT_FAMILY.into());
+    if let Ok(arial) = std::fs::read("C:\\Windows\\Fonts\\arial.ttf") {
+        fonts
+            .font_data
+            .insert("kb_arial".into(), Arc::new(FontData::from_owned(arial)));
+        let list = fonts.families.entry(kb_family).or_default();
+        list.insert(0, "kb_arial".into());
+        if fonts.font_data.contains_key("win_ui") {
+            list.push("win_ui".into());
+        }
+    } else if fonts.font_data.contains_key("win_ui") {
+        fonts
+            .families
+            .entry(kb_family)
+            .or_default()
+            .push("win_ui".into());
     }
 
     ctx.set_fonts(fonts);

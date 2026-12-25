@@ -4,10 +4,10 @@ use crate::domain::keyboard::ActiveKeyGuide;
 use crate::domain::profile::AppSettings;
 use crate::domain::typing_engine::TypingSession;
 use crate::presentation::components::hands_overlay::is_left_hand;
-use crate::presentation::theme::rapid_popup_frame;
+use crate::presentation::theme::{draw_rapid_keycap_3d, rapid_popup_frame};
 use egui::{
     Align2, Color32, CornerRadius, FontId, Id, Order, Painter, Pos2, Rect, Sense, Shape, Stroke,
-    StrokeKind, Ui, Vec2,
+    Ui, Vec2,
 };
 
 /// Exact RapidTyping 5.5 Status / Hint Bar (`42px` white bar) + interactive vertical
@@ -176,13 +176,7 @@ fn measure_badge_w(painter: &Painter, text: &str) -> f32 {
 fn draw_key_badge(painter: &Painter, left_center: Pos2, text: &str, bg: Color32) -> f32 {
     let w = measure_badge_w(painter, text);
     let r = Rect::from_min_size(Pos2::new(left_center.x, left_center.y - 12.5), Vec2::new(w, 25.0));
-    painter.rect(
-        r,
-        CornerRadius::same(2),
-        bg,
-        Stroke::new(1.0, Color32::from_rgba_unmultiplied(0, 0, 0, 62)),
-        StrokeKind::Inside,
-    );
+    draw_rapid_keycap_3d(painter, r, 2.2, bg, false, false, false);
     painter.text(
         r.center(),
         Align2::CENTER_CENTER,

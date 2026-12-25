@@ -60,98 +60,43 @@ impl FingerZone {
         }
     }
 
-    /// Exact RapidTyping 5.5 `8C01` Five-Colour + Two-Colour + One-Colour keycap palettes
+    /// Exact RapidTyping 5.5 `Keyboard\Color\{Five,Two,One}\Default\8C01.xml` base hex colors.
+    /// `KeyCapRenderer` (`0x140033B90`) derives the 3D light stop by adding `+0x40` per RGB channel
+    /// and composites the active `#000000`/`#404040` gradients at alpha `0x96` (`150/255`).
     pub fn colors(self, scheme: KeyboardColorScheme) -> KeyPalette {
-        match scheme {
+        let base = match scheme {
             KeyboardColorScheme::FiveColours => match self {
-                Self::LeftLittle | Self::RightLittle => KeyPalette {
-                    top: Color32::from_rgb(0xFA, 0xA8, 0x3E),
-                    mid: Color32::from_rgb(0xEC, 0x8F, 0x24),
-                    bot: Color32::from_rgb(0xD4, 0x71, 0x0C),
-                    active: Color32::from_rgb(0x6D, 0x3D, 0x16),
-                    badge: Color32::from_rgb(0xF0, 0x8C, 0x24),
-                    text: Color32::from_rgb(0x1C, 0x1C, 0x1C),
-                },
-                Self::LeftRing | Self::RightRing => KeyPalette {
-                    top: Color32::from_rgb(0xFC, 0xEC, 0x45),
-                    mid: Color32::from_rgb(0xF2, 0xDC, 0x1E),
-                    bot: Color32::from_rgb(0xD6, 0xBD, 0x08),
-                    active: Color32::from_rgb(0x74, 0x67, 0x06),
-                    badge: Color32::from_rgb(0xF0, 0xDB, 0x1E),
-                    text: Color32::from_rgb(0x1C, 0x1C, 0x1C),
-                },
-                Self::LeftMiddle | Self::RightMiddle => KeyPalette {
-                    top: Color32::from_rgb(0x3F, 0xA8, 0xFF),
-                    mid: Color32::from_rgb(0x1F, 0x8F, 0xFC),
-                    bot: Color32::from_rgb(0x0B, 0x72, 0xE6),
-                    active: Color32::from_rgb(0x16, 0x4C, 0x80),
-                    badge: Color32::from_rgb(0x1F, 0x8F, 0xFC),
-                    text: Color32::from_rgb(0x14, 0x14, 0x14),
-                },
-                Self::LeftIndex => KeyPalette {
-                    top: Color32::from_rgb(0xFD, 0x99, 0x42),
-                    mid: Color32::from_rgb(0xF4, 0x82, 0x28),
-                    bot: Color32::from_rgb(0xDD, 0x62, 0x10),
-                    active: Color32::from_rgb(0x73, 0x43, 0x1D),
-                    badge: Color32::from_rgb(0xF4, 0x82, 0x28),
-                    text: Color32::from_rgb(0x1C, 0x1C, 0x1C),
-                },
-                Self::RightIndex => KeyPalette {
-                    top: Color32::from_rgb(0x94, 0xE4, 0x62),
-                    mid: Color32::from_rgb(0x77, 0xD2, 0x47),
-                    bot: Color32::from_rgb(0x55, 0xB0, 0x2A),
-                    active: Color32::from_rgb(0x2F, 0x62, 0x18),
-                    badge: Color32::from_rgb(0x77, 0xD2, 0x47),
-                    text: Color32::from_rgb(0x1C, 0x1C, 0x1C),
-                },
-                Self::LeftThumb | Self::RightThumb => KeyPalette {
-                    top: Color32::from_rgb(0xC8, 0xC8, 0xC4),
-                    mid: Color32::from_rgb(0xB4, 0xB4, 0xB0),
-                    bot: Color32::from_rgb(0x98, 0x98, 0x94),
-                    active: Color32::from_rgb(0x52, 0x52, 0x50),
-                    badge: Color32::from_rgb(0xB4, 0xB4, 0xB0),
-                    text: Color32::from_rgb(0x1C, 0x1C, 0x1C),
-                },
+                Self::LeftLittle | Self::RightLittle => Color32::from_rgb(0xC6, 0x69, 0x00),
+                Self::LeftRing | Self::RightRing => Color32::from_rgb(0xD9, 0xBA, 0x04),
+                Self::LeftMiddle | Self::RightMiddle => Color32::from_rgb(0x00, 0x70, 0xFF),
+                Self::LeftIndex => Color32::from_rgb(0xF4, 0x61, 0x0F),
+                Self::RightIndex => Color32::from_rgb(0x5C, 0xB4, 0x35),
+                Self::LeftThumb | Self::RightThumb => Color32::from_rgb(0x84, 0x83, 0x7B),
             },
-            KeyboardColorScheme::TwoColours => {
-                if self.is_left() {
-                    KeyPalette {
-                        top: Color32::from_rgb(0x6C, 0xB8, 0xF5),
-                        mid: Color32::from_rgb(0x46, 0x9C, 0xE6),
-                        bot: Color32::from_rgb(0x2E, 0x80, 0xCC),
-                        active: Color32::from_rgb(0x17, 0x48, 0x7A),
-                        badge: Color32::from_rgb(0x46, 0x9C, 0xE6),
-                        text: Color32::from_rgb(0x14, 0x14, 0x14),
-                    }
-                } else {
-                    KeyPalette {
-                        top: Color32::from_rgb(0x98, 0xDF, 0x70),
-                        mid: Color32::from_rgb(0x74, 0xC8, 0x4C),
-                        bot: Color32::from_rgb(0x58, 0xAA, 0x34),
-                        active: Color32::from_rgb(0x2A, 0x5F, 0x18),
-                        badge: Color32::from_rgb(0x74, 0xC8, 0x4C),
-                        text: Color32::from_rgb(0x14, 0x14, 0x14),
-                    }
+            KeyboardColorScheme::TwoColours => match self {
+                Self::LeftLittle
+                | Self::LeftRing
+                | Self::RightIndex
+                | Self::RightMiddle
+                | Self::RightRing => Color32::from_rgb(0xC6, 0x69, 0x00),
+                Self::LeftMiddle | Self::LeftIndex | Self::RightLittle => {
+                    Color32::from_rgb(0x5C, 0xB4, 0x35)
                 }
-            }
-            KeyboardColorScheme::OneColour => KeyPalette {
-                top: Color32::from_rgb(0xEC, 0xEE, 0xF0),
-                mid: Color32::from_rgb(0xDC, 0xE0, 0xE4),
-                bot: Color32::from_rgb(0xC2, 0xC7, 0xCE),
-                active: Color32::from_rgb(0x2C, 0x6E, 0xC8),
-                badge: Color32::from_rgb(0xD0, 0xD5, 0xDC),
-                text: Color32::from_rgb(0x20, 0x20, 0x20),
+                Self::LeftThumb | Self::RightThumb => Color32::from_rgb(0x84, 0x83, 0x7B),
             },
+            KeyboardColorScheme::OneColour => Color32::from_rgb(0xC6, 0x69, 0x00),
+        };
+        KeyPalette {
+            base,
+            badge: base,
+            text: Color32::from_rgb(0x22, 0x22, 0x22),
         }
     }
 }
 
 #[derive(Debug, Clone, Copy)]
 pub struct KeyPalette {
-    pub top: Color32,
-    pub mid: Color32,
-    pub bot: Color32,
-    pub active: Color32,
+    pub base: Color32,
     pub badge: Color32,
     pub text: Color32,
 }

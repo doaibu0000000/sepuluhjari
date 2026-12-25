@@ -6,7 +6,7 @@ pub const MENU_HOVER_BLUE: Color32 = Color32::from_rgb(0x00, 0x78, 0xD7);
 pub const MENU_SEPARATOR: Color32 = Color32::from_rgb(0xC8, 0xC8, 0xC8);
 pub const TOOLBAR_BG: Color32 = Color32::from_rgb(0xF3, 0xF3, 0xF3);
 pub const TOOLBAR_BORDER: Color32 = Color32::from_rgb(0xC4, 0xC4, 0xC4);
-pub const KEYBOARD_TRAY_BG: Color32 = Color32::from_rgb(0x96, 0x96, 0x96);
+pub const KEYBOARD_TRAY_BG: Color32 = Color32::from_rgb(0xA0, 0xA0, 0xA0);
 pub const TEXT_PRIMARY: Color32 = Color32::from_rgb(0x1C, 0x1C, 0x1C);
 pub const RAPID_GREEN: Color32 = Color32::from_rgb(0x26, 0xB2, 0x00);
 pub const RAPID_RED: Color32 = Color32::from_rgb(0xFF, 0x23, 0x23);
@@ -44,21 +44,109 @@ pub fn draw_vertical_gradient(painter: &Painter, rect: Rect, stops: &[(f32, Colo
     }
 }
 
-pub fn draw_bevel_rect(painter: &Painter, r: Rect, top: Color32, mid: Color32, bot: Color32) {
-    let mid_y = r.top() + r.height() * 0.54;
-    let mut mesh = Mesh::default();
-    let v0 = mesh.vertices.len() as u32;
-    mesh.vertices.push(Vertex { pos: Pos2::new(r.left(), r.top()), uv: egui::epaint::WHITE_UV, color: top });
-    mesh.vertices.push(Vertex { pos: Pos2::new(r.right(), r.top()), uv: egui::epaint::WHITE_UV, color: top });
-    mesh.vertices.push(Vertex { pos: Pos2::new(r.right(), mid_y), uv: egui::epaint::WHITE_UV, color: mid });
-    mesh.vertices.push(Vertex { pos: Pos2::new(r.left(), mid_y), uv: egui::epaint::WHITE_UV, color: mid });
-    mesh.vertices.push(Vertex { pos: Pos2::new(r.right(), r.bottom()), uv: egui::epaint::WHITE_UV, color: bot });
-    mesh.vertices.push(Vertex { pos: Pos2::new(r.left(), r.bottom()), uv: egui::epaint::WHITE_UV, color: bot });
-    mesh.add_triangle(v0, v0 + 1, v0 + 2);
-    mesh.add_triangle(v0, v0 + 2, v0 + 3);
-    mesh.add_triangle(v0 + 3, v0 + 2, v0 + 4);
-    mesh.add_triangle(v0 + 3, v0 + 4, v0 + 5);
-    painter.add(Shape::mesh(mesh));
+/// RapidTyping 5.5 exact `KeyCapRenderer::InitBrushes` lighten formula (`0x140033bc4`):
+/// adds `+0x40` (`+64`) to every RGB channel clamped to `0xFF`.
+#[inline]
+pub fn rapid_lighten(c: Color32) -> Color32 {
+    Color32::from_rgb(
+        c.r().saturating_add(0x40),
+        c.g().saturating_add(0x40),
+        c.b().saturating_add(0x40),
+    )
+}
+
+#[inline]
+fn srgb_over(dst: Color32, src: Color32, alpha: f32) -> Color32 {
+    blend_color(dst, src, alpha)
+}
+
+/// Exact RapidTyping 5.5 3D Beveled Keycap renderer (`KeyCapRenderer::DrawRectKey` at
+/// `0x140033b90..0x140034449`):
+/// 1. Outer rectangle (`outer`): `LinearGradientModeVertical` from `C_light` (top) to `C_base` (bottom).
+/// 2. Inner inset rectangle (`outer.shrink(bevel_px)` where `bevel_px = 3.4 * world_scale`):
+///    `LinearGradientModeForwardDiagonal` defined over `outer` from `C_base` (top-left) to `C_light` (bottom-right).
+/// 3. Active target state: overlays `#404040 → #000000` (outer) and `#000000 → #404040` (inner)
+///    at alpha `0x96 / 255` (`150 / 255 ≈ 0.5882`, exact `0x140033e17`).
+pub fn draw_rapid_keycap_3d(
+    painter: &Painter,
+    outer: Rect,
+    bevel_px: f32,
+    base: Color32,
+    is_active: bool,
+    is_wrong: bool,
+    is_ok_pressed: bool,
+) {
+    let base_col = if is_wrong {
+        Color32::from_rgb(0xCC, 0x18, 0x18)
+    } else if is_ok_pressed {
+        blend_color(base, Color32::WHITE, 0.22)
+    } else {
+        base
+    };
+    let light_col = rapid_lighten(base_col);
+
+    const ACTIVE_ALPHA: f32 = 150.0 / 255.0; // exact 0x96 from 0x140033e17
+    const ACT_DARK: Color32 = Color32::from_rgb(0x00, 0x00, 0x00);
+    const ACT_LIGHT: Color32 = Color32::from_rgb(0x40, 0x40, 0x40);
+
+    let (outer_top, outer_bot) = if is_active && !is_wrong {
+        (
+            srgb_over(light_col, ACT_LIGHT, ACTIVE_ALPHA),
+            srgb_over(base_col, ACT_DARK, ACTIVE_ALPHA),
+        )
+    } else {
+        (light_col, base_col)
+    };
+
+    // Pass 1: Outer Bevel Vertical Gradient (Top -> Bottom)
+    {
+        let mut mesh = Mesh::default();
+        mesh.vertices.push(Vertex { pos: outer.left_top(), uv: egui::epaint::WHITE_UV, color: outer_top });
+        mesh.vertices.push(Vertex { pos: outer.right_top(), uv: egui::epaint::WHITE_UV, color: outer_top });
+        mesh.vertices.push(Vertex { pos: outer.right_bottom(), uv: egui::epaint::WHITE_UV, color: outer_bot });
+        mesh.vertices.push(Vertex { pos: outer.left_bottom(), uv: egui::epaint::WHITE_UV, color: outer_bot });
+        mesh.add_triangle(0, 1, 2);
+        mesh.add_triangle(0, 2, 3);
+        painter.add(Shape::mesh(mesh));
+    }
+
+    // Pass 2: Inner Face ForwardDiagonal Gradient (Top-Left -> Bottom-Right over outer bounds)
+    let b = bevel_px.min(outer.width() * 0.4).min(outer.height() * 0.4);
+    let inner = outer.shrink(b);
+    if inner.width() > 0.5 && inner.height() > 0.5 {
+        let w = outer.width().max(1.0);
+        let h = outer.height().max(1.0);
+        let denom = w * w + h * h;
+
+        let eval_diag = |p: Pos2| -> Color32 {
+            let t = (((p.x - outer.left()) * w + (p.y - outer.top()) * h) / denom).clamp(0.0, 1.0);
+            let normal_c = blend_color(base_col, light_col, t);
+            if is_active && !is_wrong {
+                let act_c = blend_color(ACT_DARK, ACT_LIGHT, t);
+                srgb_over(normal_c, act_c, ACTIVE_ALPHA)
+            } else {
+                normal_c
+            }
+        };
+
+        let mut mesh = Mesh::default();
+        let corners = [
+            inner.left_top(),
+            inner.right_top(),
+            inner.right_bottom(),
+            inner.left_bottom(),
+        ];
+        for pos in corners {
+            mesh.vertices.push(Vertex {
+                pos,
+                uv: egui::epaint::WHITE_UV,
+                color: eval_diag(pos),
+            });
+        }
+        mesh.add_triangle(0, 1, 2);
+        mesh.add_triangle(0, 2, 3);
+        painter.add(Shape::mesh(mesh));
+    }
 }
 
 pub fn blend_color(a: Color32, b: Color32, t: f32) -> Color32 {
