@@ -12,7 +12,9 @@ use crate::presentation::components::toolbar::{ToolbarAction, ToolbarPopup, show
 use crate::presentation::dialogs::about_dialog::show_about_dialog;
 use crate::presentation::dialogs::course_wizard::{CourseWizardAction, show_course_wizard_dialog};
 use crate::presentation::dialogs::options_dialog::{OptionsTab, show_options_dialog};
-use crate::presentation::dialogs::result_dialog::{ResultAction, ResultTab, show_result_dialog};
+use crate::presentation::dialogs::result_dialog::{
+    ResultAction, ResultBarPopup, ResultTab, show_result_view,
+};
 use crate::presentation::dialogs::student_dialog::{StudentDialogAction, show_student_dialog};
 use crate::presentation::views::editor_view::{EditorAction, show_editor_view};
 use crate::presentation::views::statistics_view::{StatsAction, show_statistics_view};
@@ -37,23 +39,34 @@ impl SepuluhJariApp {
     fn process_keyboard_events(&mut self, ctx: &egui::Context, courses: &[Course], course: &Course, lesson: &Lesson) {
         let events = ctx.input(|i| i.events.clone());
 
-        // Handle Enter/Esc on Results dialog (RapidTyping Shortcut\Default\1-1.xml IDs 1101/1102)
+        // Handle Enter/Esc/Up/Down/Tab on full-window Results screen (`0x140064ac0`)
         if self.state.latest_result.is_some() {
+            let has_next = self.state.adjacent_lesson(courses, 1).is_some();
             for ev in events {
                 if let egui::Event::Key { key, pressed: true, .. } = ev {
-                    if key == Key::Escape {
-                        self.state.restart_lesson(courses);
-                        return;
-                    } else if key == Key::Enter {
-                        if let Some((cid, lid)) = self.state.adjacent_lesson(courses, 1) {
-                            self.state.persisted.active_course_id = cid;
-                            self.state.persisted.active_lesson_id = lid;
+                    match key {
+                        Key::Escape => {
                             self.state.restart_lesson(courses);
-                            self.state.persist();
-                        } else {
-                            self.state.restart_lesson(courses);
+                            return;
                         }
-                        return;
+                        Key::ArrowUp | Key::ArrowDown | Key::Tab if has_next => {
+                            self.state.result_go_next = !self.state.result_go_next;
+                            return;
+                        }
+                        Key::Enter => {
+                            if self.state.result_go_next && has_next {
+                                if let Some((cid, lid)) = self.state.adjacent_lesson(courses, 1) {
+                                    self.state.persisted.active_course_id = cid;
+                                    self.state.persisted.active_lesson_id = lid;
+                                    self.state.restart_lesson(courses);
+                                    self.state.persist();
+                                }
+                            } else {
+                                self.state.restart_lesson(courses);
+                            }
+                            return;
+                        }
+                        _ => {}
                     }
                 }
             }
@@ -201,9 +214,11 @@ impl SepuluhJariApp {
             let res = self.state.session.build_result(&self.state.persisted.active_student_id, course, lesson);
             let is_good = matches!(res.rating, OverallRating::Good | OverallRating::Excellent);
             self.state.audio.play_result(is_good, sound_en, sound_vol);
+            self.state.result_go_next = !matches!(res.rating, OverallRating::CouldBeBetter);
             self.state.persisted.results.push(res.clone());
             self.state.latest_result = Some(res);
-            self.state.result_tab = ResultTab::Results;
+            self.state.result_tab = ResultTab::NextStep;
+            self.state.result_bar_popup = ResultBarPopup::None;
             self.state.persist();
         }
     }
@@ -340,7 +355,9 @@ impl eframe::App for SepuluhJariApp {
         let frame_col = Color32::from_rgb(accent[0], accent[1], accent[2]);
         let student_name = self.state.active_student_name();
 
-        // 1. Dark RapidTyping 45px Titlebar
+        let results_open = self.state.latest_result.is_some();
+
+        // 1. Dark RapidTyping 45px Titlebar (hides tabs & ≡ menu when Results screen is active!)
         let tb_act = egui::Panel::top("rt_titlebar")
             .exact_size(45.0)
             .frame(egui::Frame::NONE.fill(frame_col))
@@ -352,6 +369,7 @@ impl eframe::App for SepuluhJariApp {
                     accent,
                     self.state.persisted.settings.language,
                     &mut self.state.menu_open,
+                    results_open,
                     self.state.app_icon_tex.as_ref(),
                 )
             })
@@ -381,15 +399,51 @@ impl eframe::App for SepuluhJariApp {
             TitleBarAction::None => {}
         }
 
-        // 2. Outer 7px Charcoal Frame around Workspace
+        // 2. Outer 7px Charcoal Frame around Workspace (bottom=0 in Results mode since Results has its own dark 52px Go on bar!)
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(frame_col).inner_margin(Margin {
                 left: 7,
                 right: 7,
                 top: 0,
-                bottom: 7,
+                bottom: if results_open { 0 } else { 7 },
             }))
-            .show(ui, |ui| match self.state.active_tab {
+            .show(ui, |ui| {
+                if let Some(res) = self.state.latest_result.clone() {
+                    let next_ids = self.state.adjacent_lesson(&courses, 1);
+                    let act = show_result_view(
+                        ui,
+                        &res,
+                        &active_course,
+                        next_ids.is_some(),
+                        accent,
+                        &mut self.state.persisted.settings,
+                        &mut self.state.result_tab,
+                        &mut self.state.result_go_next,
+                        &mut self.state.result_bar_popup,
+                        self.state.app_icon_tex.as_ref(),
+                    );
+                    match act {
+                        ResultAction::TryAgain => self.state.restart_lesson(&courses),
+                        ResultAction::GoOn => {
+                            if let Some((cid, lid)) = next_ids {
+                                self.state.persisted.active_course_id = cid;
+                                self.state.persisted.active_lesson_id = lid;
+                                self.state.restart_lesson(&courses);
+                                self.state.persist();
+                            }
+                        }
+                        ResultAction::ViewStatistics => {
+                            self.state.latest_result = None;
+                            self.state.result_bar_popup = ResultBarPopup::None;
+                            self.state.active_tab = AppTab::Statistics;
+                        }
+                        ResultAction::SettingsChanged => self.state.persist(),
+                        ResultAction::None => {}
+                    }
+                    return;
+                }
+
+                match self.state.active_tab {
                 AppTab::Lesson => {
                     let completed_ids: HashSet<String> = self
                         .state
@@ -624,38 +678,10 @@ impl eframe::App for SepuluhJariApp {
                         EditorAction::None => {}
                     }
                 }
+                }
             });
 
         // 3. RapidTyping-Framed Dialogs
-        if let Some(res) = self.state.latest_result.clone() {
-            let next_ids = self.state.adjacent_lesson(&courses, 1);
-            let act = show_result_dialog(
-                &ctx,
-                &res,
-                next_ids.is_some(),
-                accent,
-                self.state.persisted.settings.language,
-                &mut self.state.result_tab,
-                self.state.app_icon_tex.as_ref(),
-            );
-            match act {
-                ResultAction::TryAgain => self.state.restart_lesson(&courses),
-                ResultAction::GoOn => {
-                    if let Some((cid, lid)) = next_ids {
-                        self.state.persisted.active_course_id = cid;
-                        self.state.persisted.active_lesson_id = lid;
-                        self.state.restart_lesson(&courses);
-                        self.state.persist();
-                    }
-                }
-                ResultAction::ViewStatistics => {
-                    self.state.latest_result = None;
-                    self.state.active_tab = AppTab::Statistics;
-                }
-                ResultAction::None => {}
-            }
-        }
-
         if show_options_dialog(
             &ctx,
             &mut self.state.options_dialog,

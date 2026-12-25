@@ -9,7 +9,7 @@ use crate::infra::storage;
 use crate::presentation::components::hands_overlay::HandAnimState;
 use crate::presentation::components::toolbar::ToolbarPopup;
 use crate::presentation::dialogs::options_dialog::OptionsTab;
-use crate::presentation::dialogs::result_dialog::ResultTab;
+use crate::presentation::dialogs::result_dialog::{ResultBarPopup, ResultTab};
 use crate::presentation::views::editor_view::EditorState;
 use crate::presentation::views::statistics_view::StatsChartMode;
 use std::time::Instant;
@@ -38,6 +38,8 @@ pub struct AppState {
     pub hand_anim: HandAnimState,
     pub latest_result: Option<LessonResult>,
     pub result_tab: ResultTab,
+    pub result_go_next: bool,
+    pub result_bar_popup: ResultBarPopup,
     pub stats_chart_mode: StatsChartMode,
     pub editor: EditorState,
 
@@ -70,7 +72,9 @@ impl AppState {
             session: TypingSession::new(&initial_text),
             hand_anim: HandAnimState::default(),
             latest_result: None,
-            result_tab: ResultTab::Results,
+            result_tab: ResultTab::NextStep,
+            result_go_next: true,
+            result_bar_popup: ResultBarPopup::None,
             stats_chart_mode: StatsChartMode::Wpm,
             editor,
             app_icon_tex,
@@ -121,7 +125,9 @@ impl AppState {
         let (_, lesson) = Self::find_active(courses, &self.persisted);
         self.session = TypingSession::new(&lesson.text);
         self.latest_result = None;
-        self.result_tab = ResultTab::Results;
+        self.result_tab = ResultTab::NextStep;
+        self.result_go_next = true;
+        self.result_bar_popup = ResultBarPopup::None;
     }
 
     pub fn adjacent_lesson(&self, courses: &[Course], delta: isize) -> Option<(String, String)> {

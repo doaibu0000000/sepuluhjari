@@ -23,15 +23,6 @@ impl OverallRating {
             (Self::Excellent, LanguageCode::Id) => "Luar Biasa",
         }
     }
-
-    pub fn stars(self) -> u8 {
-        match self {
-            Self::CouldBeBetter => 0,
-            Self::Ok => 1,
-            Self::Good => 2,
-            Self::Excellent => 3,
-        }
-    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

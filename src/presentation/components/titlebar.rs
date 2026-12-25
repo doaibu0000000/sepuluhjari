@@ -26,6 +26,7 @@ pub fn show_titlebar(
     accent: [u8; 3],
     lang: LanguageCode,
     menu_open: &mut bool,
+    results_mode: bool,
     app_icon: Option<&egui::TextureHandle>,
 ) -> TitleBarAction {
     let mut action = TitleBarAction::None;
@@ -65,33 +66,35 @@ pub fn show_titlebar(
     let tab_w = 64.0;
     let tab_start_x = bar_rect.left() + 7.0;
 
-    for (idx, (tab, tip)) in tabs.iter().enumerate() {
-        let r = Rect::from_min_size(
-            Pos2::new(tab_start_x + idx as f32 * tab_w, bar_rect.top()),
-            Vec2::new(tab_w, bar_rect.height()),
-        );
-        let resp = ui
-            .interact(r, ui.make_persistent_id(("tb_tab", idx)), Sense::click())
-            .on_hover_text(*tip);
-        let is_active = active_tab == *tab;
-        if is_active {
-            painter.rect_filled(r, CornerRadius::ZERO, tab_active_col);
-        } else if resp.hovered() {
-            painter.rect_filled(r, CornerRadius::ZERO, tab_hover_col);
-        }
-        let icon_col = if is_active {
-            Color32::from_rgb(0xF2, 0xF2, 0xF2)
-        } else {
-            Color32::from_rgb(0xC2, 0xC2, 0xC2)
-        };
-        match tab {
-            AppTab::Lesson => draw_rabbit_icon(&painter, r.center(), icon_col),
-            AppTab::Statistics => draw_stats_icon(&painter, r.center(), icon_col),
-            AppTab::Editor => draw_editor_icon(&painter, r.center(), icon_col),
-        }
-        if resp.clicked() {
-            action = TitleBarAction::SelectTab(*tab);
-            *menu_open = false;
+    if !results_mode {
+        for (idx, (tab, tip)) in tabs.iter().enumerate() {
+            let r = Rect::from_min_size(
+                Pos2::new(tab_start_x + idx as f32 * tab_w, bar_rect.top()),
+                Vec2::new(tab_w, bar_rect.height()),
+            );
+            let resp = ui
+                .interact(r, ui.make_persistent_id(("tb_tab", idx)), Sense::click())
+                .on_hover_text(*tip);
+            let is_active = active_tab == *tab;
+            if is_active {
+                painter.rect_filled(r, CornerRadius::ZERO, tab_active_col);
+            } else if resp.hovered() {
+                painter.rect_filled(r, CornerRadius::ZERO, tab_hover_col);
+            }
+            let icon_col = if is_active {
+                Color32::from_rgb(0xF2, 0xF2, 0xF2)
+            } else {
+                Color32::from_rgb(0xC2, 0xC2, 0xC2)
+            };
+            match tab {
+                AppTab::Lesson => draw_rabbit_icon(&painter, r.center(), icon_col),
+                AppTab::Statistics => draw_stats_icon(&painter, r.center(), icon_col),
+                AppTab::Editor => draw_editor_icon(&painter, r.center(), icon_col),
+            }
+            if resp.clicked() {
+                action = TitleBarAction::SelectTab(*tab);
+                *menu_open = false;
+            }
         }
     }
 
@@ -102,8 +105,8 @@ pub fn show_titlebar(
     let menu_rect = Rect::from_min_size(Pos2::new(min_rect.left() - btn_w - 6.0, bar_rect.top()), Vec2::new(btn_w, 45.0));
 
     let drag_rect = Rect::from_min_max(
-        Pos2::new(tab_start_x + 3.0 * tab_w, bar_rect.top()),
-        Pos2::new(menu_rect.left(), bar_rect.bottom()),
+        Pos2::new(if results_mode { bar_rect.left() } else { tab_start_x + 3.0 * tab_w }, bar_rect.top()),
+        Pos2::new(if results_mode { min_rect.left() } else { menu_rect.left() }, bar_rect.bottom()),
     );
     let drag_resp = ui.interact(drag_rect, Id::unique("titlebar_drag"), Sense::click_and_drag());
     if drag_resp.drag_started_by(egui::PointerButton::Primary) {
@@ -145,22 +148,26 @@ pub fn show_titlebar(
         );
     }
 
-    // Menu ≡
-    let menu_resp = ui
-        .interact(menu_rect, Id::unique("tb_menu"), Sense::click())
-        .on_hover_text(tr(lang, "Options (Ctrl+O)", "Pengaturan (Ctrl+O)"));
-    if *menu_open || menu_resp.hovered() {
-        painter.rect_filled(menu_rect, CornerRadius::ZERO, tab_hover_col);
-    }
-    let mc = menu_rect.center();
-    for dy in [-6.0, 0.0, 6.0] {
-        painter.line_segment(
-            [Pos2::new(mc.x - 9.0, mc.y + dy), Pos2::new(mc.x + 9.0, mc.y + dy)],
-            Stroke::new(2.2, Color32::from_rgb(0xDC, 0xDC, 0xDC)),
-        );
-    }
-    if menu_resp.clicked() {
-        *menu_open = !*menu_open;
+    // Menu ≡ (hidden on full-window Results screen, matching RapidTyping 5.5!)
+    if !results_mode {
+        let menu_resp = ui
+            .interact(menu_rect, Id::unique("tb_menu"), Sense::click())
+            .on_hover_text(tr(lang, "Options (Ctrl+O)", "Pengaturan (Ctrl+O)"));
+        if *menu_open || menu_resp.hovered() {
+            painter.rect_filled(menu_rect, CornerRadius::ZERO, tab_hover_col);
+        }
+        let mc = menu_rect.center();
+        for dy in [-6.0, 0.0, 6.0] {
+            painter.line_segment(
+                [Pos2::new(mc.x - 9.0, mc.y + dy), Pos2::new(mc.x + 9.0, mc.y + dy)],
+                Stroke::new(2.2, Color32::from_rgb(0xDC, 0xDC, 0xDC)),
+            );
+        }
+        if menu_resp.clicked() {
+            *menu_open = !*menu_open;
+        }
+    } else {
+        *menu_open = false;
     }
 
     // Minimize
