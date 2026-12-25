@@ -172,8 +172,10 @@ pub struct KeyCap {
 }
 
 impl KeyCap {
-    pub fn center_units(&self) -> (f32, f32) {
-        (self.x + self.w * 0.5, self.y + self.h * 0.5)
+    /// Exact RapidTyping 5.5 key finger-anchor point (`0x1401695b7..0x1401695e3`):
+    /// X = left + width * 0.50, Y = top + height * 0.45.
+    pub fn anchor_units(&self) -> (f32, f32) {
+        (self.x + self.w * 0.50, self.y + self.h * 0.45)
     }
 }
 
@@ -313,6 +315,10 @@ fn build_main_keys() -> Vec<KeyCap> {
         }
     };
 
+    // Exact RapidTyping 5.5 Desktop 104-key (`Design="a"`) widths from
+    // `MainPad\Default\{2-14-ab,3-14-a,4-12-a,5-12-abc,6-5-abc}.xml`:
+    // pitch(cx) = (cx * 2.3 + 1.0) / 42.4 where standard key CX=18 => 1.0000.
+    // Every row totals 15.085 units so Spacebar aligns cleanly under D / C just like RapidTyping 5.5.
     add_row(0, &[
         ("Backquote", "`", Some("~"), Some('`'), Some('~'), 1.0, FingerZone::LeftLittle, false),
         ("Digit1", "1", Some("!"), Some('1'), Some('!'), 1.0, FingerZone::LeftLittle, false),
@@ -327,11 +333,11 @@ fn build_main_keys() -> Vec<KeyCap> {
         ("Digit0", "0", Some(")"), Some('0'), Some(')'), 1.0, FingerZone::RightLittle, false),
         ("Minus", "-", Some("_"), Some('-'), Some('_'), 1.0, FingerZone::RightLittle, false),
         ("Equal", "=", Some("+"), Some('='), Some('+'), 1.0, FingerZone::RightLittle, false),
-        ("Backspace", "Back Space", None, None, None, 2.0, FingerZone::RightLittle, false),
+        ("Backspace", "Back Space", None, None, None, 2.085, FingerZone::RightLittle, false),
     ]);
 
     add_row(1, &[
-        ("Tab", "Tab", None, Some('\t'), None, 1.5, FingerZone::LeftLittle, false),
+        ("Tab", "Tab", None, Some('\t'), None, 1.5425, FingerZone::LeftLittle, false),
         ("KeyQ", "Q", None, Some('q'), Some('Q'), 1.0, FingerZone::LeftLittle, false),
         ("KeyW", "W", None, Some('w'), Some('W'), 1.0, FingerZone::LeftRing, false),
         ("KeyE", "E", None, Some('e'), Some('E'), 1.0, FingerZone::LeftMiddle, false),
@@ -344,11 +350,11 @@ fn build_main_keys() -> Vec<KeyCap> {
         ("KeyP", "P", None, Some('p'), Some('P'), 1.0, FingerZone::RightLittle, false),
         ("BracketLeft", "[", Some("{"), Some('['), Some('{'), 1.0, FingerZone::RightLittle, false),
         ("BracketRight", "]", Some("}"), Some(']'), Some('}'), 1.0, FingerZone::RightLittle, false),
-        ("Backslash", "\\", Some("|"), Some('\\'), Some('|'), 1.5, FingerZone::RightLittle, false),
+        ("Backslash", "\\", Some("|"), Some('\\'), Some('|'), 1.5425, FingerZone::RightLittle, false),
     ]);
 
     add_row(2, &[
-        ("CapsLock", "Caps Lock", None, None, None, 1.75, FingerZone::LeftLittle, false),
+        ("CapsLock", "Caps Lock", None, None, None, 1.868, FingerZone::LeftLittle, false),
         ("KeyA", "A", None, Some('a'), Some('A'), 1.0, FingerZone::LeftLittle, true),
         ("KeyS", "S", None, Some('s'), Some('S'), 1.0, FingerZone::LeftRing, true),
         ("KeyD", "D", None, Some('d'), Some('D'), 1.0, FingerZone::LeftMiddle, true),
@@ -360,11 +366,11 @@ fn build_main_keys() -> Vec<KeyCap> {
         ("KeyL", "L", None, Some('l'), Some('L'), 1.0, FingerZone::RightRing, true),
         ("Semicolon", ";", Some(":"), Some(';'), Some(':'), 1.0, FingerZone::RightLittle, true),
         ("Quote", "'", Some("\""), Some('\''), Some('"'), 1.0, FingerZone::RightLittle, false),
-        ("Enter", "Enter", None, Some('\n'), None, 2.25, FingerZone::RightLittle, false),
+        ("Enter", "Enter", None, Some('\n'), None, 2.217, FingerZone::RightLittle, false),
     ]);
 
     add_row(3, &[
-        ("ShiftLeft", "Shift", None, None, None, 2.25, FingerZone::LeftLittle, false),
+        ("ShiftLeft", "Shift", None, None, None, 2.356, FingerZone::LeftLittle, false),
         ("KeyZ", "Z", None, Some('z'), Some('Z'), 1.0, FingerZone::LeftLittle, false),
         ("KeyX", "X", None, Some('x'), Some('X'), 1.0, FingerZone::LeftRing, false),
         ("KeyC", "C", None, Some('c'), Some('C'), 1.0, FingerZone::LeftMiddle, false),
@@ -375,18 +381,18 @@ fn build_main_keys() -> Vec<KeyCap> {
         ("Comma", ",", Some("<"), Some(','), Some('<'), 1.0, FingerZone::RightMiddle, false),
         ("Period", ".", Some(">"), Some('.'), Some('>'), 1.0, FingerZone::RightRing, false),
         ("Slash", "/", Some("?"), Some('/'), Some('?'), 1.0, FingerZone::RightLittle, false),
-        ("ShiftRight", "Shift", None, None, None, 2.75, FingerZone::RightLittle, false),
+        ("ShiftRight", "Shift", None, None, None, 2.729, FingerZone::RightLittle, false),
     ]);
 
     add_row(4, &[
-        ("ControlLeft", "Ctrl", None, None, None, 1.25, FingerZone::LeftLittle, false),
-        ("MetaLeft", "Win", None, None, None, 1.25, FingerZone::LeftLittle, false),
-        ("AltLeft", "Alt", None, None, None, 1.25, FingerZone::LeftMiddle, false),
-        ("Space", "", None, Some(' '), None, 6.25, FingerZone::RightThumb, false),
-        ("AltRight", "AltGr", None, None, None, 1.25, FingerZone::RightRing, false),
-        ("MetaRight", "Win", None, None, None, 1.25, FingerZone::RightLittle, false),
-        ("ContextMenu", "Menu", None, None, None, 1.25, FingerZone::RightLittle, false),
-        ("ControlRight", "Ctrl", None, None, None, 1.25, FingerZone::RightLittle, false),
+        ("ControlLeft", "Ctrl", None, None, None, 1.434, FingerZone::LeftLittle, false),
+        ("MetaLeft", "Win", None, None, None, 1.000, FingerZone::LeftLittle, false),
+        ("AltLeft", "Alt", None, None, None, 1.434, FingerZone::LeftMiddle, false),
+        ("Space", "", None, Some(' '), None, 6.262, FingerZone::RightThumb, false),
+        ("AltRight", "AltGr", None, None, None, 1.434, FingerZone::RightRing, false),
+        ("MetaRight", "Win", None, None, None, 1.000, FingerZone::RightLittle, false),
+        ("ContextMenu", "Menu", None, None, None, 1.109, FingerZone::RightLittle, false),
+        ("ControlRight", "Ctrl", None, None, None, 1.412, FingerZone::RightLittle, false),
     ]);
 
     keys

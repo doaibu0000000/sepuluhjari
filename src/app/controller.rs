@@ -469,7 +469,7 @@ impl eframe::App for SepuluhJariApp {
                     );
 
                     if self.state.persisted.settings.show_keyboard {
-                        let kb_h = (ui.available_height() * 0.34).clamp(215.0, 275.0);
+                        let kb_h = (ui.available_height() * 0.37).clamp(225.0, 320.0);
                         egui::Panel::bottom("rt_keyboard_dock")
                             .exact_size(kb_h)
                             .frame(egui::Frame::NONE)

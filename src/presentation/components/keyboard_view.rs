@@ -20,22 +20,36 @@ pub fn show_keyboard(
     let painter = ui.painter_at(full_rect);
     painter.rect_filled(full_rect, CornerRadius::ZERO, KEYBOARD_TRAY_BG);
 
-    let pad_x = (full_rect.width() * 0.055).clamp(14.0, 58.0);
-    let pad_y = 9.0;
+    // Exact RapidTyping 5.5 uniform 1:1 square key scaling (`0x14005d983..0x14005d9f7`):
+    // Top/bottom padding = 8px (`0x140230318`), centered horizontally inside the keyboard tray.
+    let pad_x = 16.0_f32;
+    let pad_y = 8.0_f32;
     let inner = Rect::from_min_max(
         Pos2::new(full_rect.left() + pad_x, full_rect.top() + pad_y),
         Pos2::new(full_rect.right() - pad_x, full_rect.bottom() - pad_y),
     );
 
-    let total_units_x = if settings.show_numpad { 15.0 + 0.52 + 4.0 } else { 15.0 };
-    let unit_w = inner.width() / total_units_x;
-    let unit_h = (inner.height() / 5.0).min(unit_w * 0.96).max(30.0);
+    const MAIN_UNITS_X: f32 = 15.085;
+    const NUMPAD_GAP: f32 = 0.56;
+    let total_units_x = if settings.show_numpad {
+        MAIN_UNITS_X + NUMPAD_GAP + 4.0
+    } else {
+        MAIN_UNITS_X
+    };
 
-    let board_h = unit_h * 5.0;
-    let board_top = inner.top() + ((inner.height() - board_h) * 0.5).max(0.0);
+    let unit = (inner.width() / total_units_x)
+        .min(inner.height() / 5.0)
+        .max(26.0);
+    let unit_w = unit;
+    let unit_h = unit;
+
+    let board_w = total_units_x * unit_w;
+    let board_h = 5.0 * unit_h;
+    let board_left = full_rect.center().x - board_w * 0.5;
+    let board_top = full_rect.top() + ((full_rect.height() - board_h) * 0.5).max(pad_y);
     let main_rect = Rect::from_min_size(
-        Pos2::new(inner.left(), board_top),
-        Vec2::new(15.0 * unit_w, board_h),
+        Pos2::new(board_left, board_top),
+        Vec2::new(MAIN_UNITS_X * unit_w, board_h),
     );
 
     let wrong_id = session.last_wrong_key_id.map(|(id, _)| id);
@@ -58,7 +72,7 @@ pub fn show_keyboard(
 
     let numpad_rect = if settings.show_numpad {
         let nr = Rect::from_min_size(
-            Pos2::new(main_rect.right() + 0.52 * unit_w, board_top),
+            Pos2::new(main_rect.right() + NUMPAD_GAP * unit_w, board_top),
             Vec2::new(4.0 * unit_w, board_h),
         );
         for nk in &layout.numpad_keys {

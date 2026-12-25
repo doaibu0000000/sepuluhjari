@@ -54,9 +54,9 @@ Buka halaman [**GitHub Releases**](https://github.com/doaibu0000000/sepuluhjari/
 - **Koreksi `Back Space` Lintas Semua Kursus** — mendukung penghapusan kesalahan atau mundur karakter di seluruh tingkat kursus.
 - **Penanda Visual Kesalahan & Perlambatan** — huruf benar hijau (`#26B200`), salah merah (`#FF2323`), kesalahan spasi ditandai titik tengah merah (`·`), serta **Dual Progress Bar** (bar kuning batas waktu per karakter + bar hijau progres pelajaran).
 
-### 2. Keyboard Virtual 8C01 + Numpad & Animasi Tangan Catmull-Rom
-- **Tata Letak Lengkap ANSI 104 Tombol + Numpad** dengan tombol beveled 3D glossy, kotak posisi dasar hitam (`A S D F`, `J K L ;`, `4 5 6 +`), dan 3 skema warna (*Five colours*, *Two colours*, *One colour*).
-- **Panduan Tangan Transparan Halus** menggunakan interpolasi kurva *Catmull-Rom Cardinal Spline* bergaris ganda (*putih + kontur gelap*) yang meluncur presisi ke pusat setiap tombol target (termasuk `Shift` & `Back Space`) dengan sorotan jari aktif hijau.
+### 2. Keyboard Virtual 8C01 + Numpad & Panduan Tangan Presisi
+- **Tata Letak Lengkap ANSI 104 Tombol + Numpad** dengan proporsi tombol persegi `18×18`, tombol beveled 3D glossy, kotak posisi dasar hitam (`A S D F`, `J K L ;`, `4 5 6 +`), dan 3 skema warna (*Five colours*, *Two colours*, *One colour*).
+- **Panduan Tangan Kontur Ganda Presisi** menggunakan kontur poligonal 46-titik bergaris ganda (*bayangan `#666666` + inti putih `#FFFFFF` + sorotan jari aktif hijau `#26B200` tanpa isi buram*) dengan skala seragam 1:1 dan penjangkaran presisi ke titik target setiap tombol (termasuk `Shift` & `Back Space`).
 - **Bilah Petunjuk Jari Kiri/Kanan** menampilkan pesan posisi dasar sebelum mulai, petunjuk sisi kiri/kanan terpisah, petunjuk simultan `Shift` berlawanan, dan popup **Volume Speaker** vertikal.
 
 ### 3. Kurikulum Terstruktur, Statistik Siswa & Editor Pelajaran
